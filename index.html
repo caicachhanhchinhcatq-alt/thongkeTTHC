@@ -374,6 +374,21 @@ function parseJSON(t,meta){
   const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
   throw new AIErr('badjson','AI trả về dữ liệu không đúng định dạng','Bấm thử lại; nếu vẫn lỗi hãy tách file nhỏ hơn.',(meta||'')+' • đầu: '+s.slice(0,400)+' … đuôi: '+s.slice(-200));
 }
+/* Đọc nội dung TTHC; nếu Gemini chặn RECITATION thì tách thành từng nhóm mục để chỉ mất mục bị chặn */
+const ND_GROUPS=[['trinh_tu','cach_thuc','ho_so'],['thoi_han','doi_tuong','co_quan','ket_qua'],['phi','mau_don','yeu_cau'],['can_cu']];
+async function gemNd(parts,prompt,say){
+  try{return await gem([...parts,{text:prompt}],say)}
+  catch(e){if(!(e instanceof AIErr)||e.kind!=='recitation')throw e;
+    const out={};let ok=0,fail=[],last=e;
+    for(const g of ND_GROUPS){
+      say&&say('Bị chặn RECITATION, đang đọc riêng từng nhóm mục …');
+      try{const r=await gem([...parts,{text:prompt+`\nCHỈ điền các khóa sau: ${g.join(', ')}. Các khóa còn lại để "".`}]);
+        const j=parseJSON(r.text,r.meta);g.forEach(k=>{if(j&&j[k])out[k]=j[k]});ok++}
+      catch(e2){if(!(e2 instanceof AIErr)||e2.kind!=='recitation')throw e2;fail.push(...g);last=e2}
+    }
+    if(!ok)throw last;
+    return {text:JSON.stringify(out),meta:'tách nhóm; mục bị chặn: '+(fail.join(', ')||'không')}}
+}
 async function readFiles(fs){
   fs=[...fs];if(!fs.length)throw new AIErr('nofile','Chưa chọn file','Chọn PDF hoặc ảnh quyết định.');
   let tot=0;
@@ -401,7 +416,7 @@ async function aiFill(){
   try{
     const ten=$('#e_ten').value.trim();if(!ten)throw new AIErr('noten','Chưa có tên TTHC','Nhập tên thủ tục trước để AI biết cần lấy nội dung nào.');
     const parts=await readFiles($('#e_file').files);st.innerHTML='<div class="ok">Đang đọc…</div>';
-    const r=await gem([...parts,{text:promptC(ten)}],m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
+    const r=await gemNd(parts,promptC(ten),m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
     const o=mapAI(parseJSON(r.text,r.meta));let n=0;
     document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{const v=o[t.dataset.f];if(v&&v.trim()){t.value=v;n++}});
     st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`;
@@ -430,7 +445,7 @@ async function fetchContents(){
   R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
 }
 async function readOne(r){
-  try{const j=await gem([...R.parts,{text:promptB(r.src.ten,r.cap)}]);r.nd=mapAI(parseJSON(j.text,j.meta));r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
+  try{const j=await gemNd(R.parts,promptB(r.src.ten,r.cap));r.nd=mapAI(parseJSON(j.text,j.meta));r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
   catch(e){r.noiSt='err';r.noiErr=e}
 }
 async function retryNoi(i){const r=R.rows[i];r.noiSt='run';render();await readOne(r);render()}
