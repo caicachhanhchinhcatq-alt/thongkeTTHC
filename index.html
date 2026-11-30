@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theo dõi TTHC – Công an tỉnh Tuyên Quang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--g0:#07261c;--g1:#0b3d2e;--g2:#14604a;--acc:#19b394;--bg:#f2f6f4;--card:#fff;--ink:#12251f;--mut:#5d716a;--line:#d8e3de;
+--moi:#0f8a5f;--sua:#b7791f;--bb:#c0392b;--warn:#fff4d6}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Be Vietnam Pro",system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--g0),var(--g2));color:#fff;padding:14px 20px 0}
+header h1{font-size:18px;margin:0 0 2px;font-weight:700}
+header p{margin:0 0 10px;color:#a9d8c9;font-size:12.5px}
+.hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.hd button{background:#ffffff22;color:#fff;border:1px solid #ffffff55;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:12.5px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{background:none;border:0;color:#bfe5d8;padding:10px 16px;font:inherit;font-weight:500;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:#fff;border-color:var(--acc);font-weight:600}
+main{max-width:1280px;margin:0 auto;padding:18px 16px 60px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--g2);border-radius:8px;padding:12px 14px;cursor:pointer}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat span{color:var(--mut);font-size:12.5px}
+.stat.moi{border-left-color:var(--moi)}.stat.sua{border-left-color:var(--sua)}.stat.bb{border-left-color:var(--bb)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.box h3{margin:0 0 8px;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row>.sp{flex:1}
+button.b,a.b{background:var(--g2);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+button.b.alt{background:#fff;color:var(--g2);border:1px solid var(--g2)}
+button.b.red{background:var(--bb)}
+button.b.sm{padding:3px 9px;font-size:12px}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%}
+textarea{width:100%}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#e6efeb;font-size:12.5px;position:sticky;top:0}
+tr.g td{background:#eef5f2;font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:#f5faf8}
+tr.bb td.n{text-decoration:line-through;color:var(--mut)}
+.tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap}
+.tag.moi{background:var(--moi)}.tag.sua{background:var(--sua)}.tag.bb{background:var(--bb)}.tag.wait{background:#6b5fc5}.tag.nol{background:#8a8f94}
+.mut{color:var(--mut);font-size:12.5px}
+.q{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.q.need{background:var(--warn);border-color:#e6c25a}
+.q.skip{opacity:.6}
+.q h4{margin:0 0 4px;font-size:14px}
+.q .lab{font-size:12.5px;color:var(--mut);margin:6px 0 2px}
+.q select{width:100%}
+.warn{background:var(--warn);border:1px solid #e6c25a;border-radius:6px;padding:8px 12px;margin:8px 0}
+.err{background:#fde8e6;border:1px solid #e3a59d;border-radius:6px;padding:8px 12px;margin:8px 0}
+.ok{background:#e3f6ee;border:1px solid #9fd8c0;border-radius:6px;padding:8px 12px;margin:8px 0}
+.err details{margin-top:6px}.err pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;max-height:200px;overflow:auto;background:#fff;padding:6px;border-radius:4px}
+dialog{border:0;border-radius:10px;padding:0;width:min(820px,95vw);max-height:92vh;box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dl{padding:16px 18px}
+.dl label{display:block;font-weight:600;font-size:12.5px;margin:10px 0 3px}
+.dl input,.dl select{width:100%}
+.dl textarea.chg{border-color:#e6a23c;background:#fffaf0}
+.qrb{width:110px;height:110px;border:1px solid var(--line);object-fit:contain;background:#fff}
+.qrs{width:46px;height:46px}
+.hist{font-size:12.5px;margin:3px 0}
+pre.code{background:#0b2a20;color:#d6f5e8;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap}
+ol.guide li{margin-bottom:5px}
+.login{max-width:380px;margin:40px auto}
+.pubc{max-width:820px;margin:0 auto}
+.pubc h2{margin:0 0 4px}.pubc .f{margin:14px 0}.pubc .f b{display:block;color:var(--g2)}.pubc .f div{white-space:pre-wrap}
+@media(max-width:700px){main{padding:12px 8px}th,td{padding:6px 5px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd"><div><h1>Theo dõi thủ tục hành chính – Công an tỉnh Tuyên Quang</h1><p id="sub"></p></div><div id="usr"></div></div>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+/* Cấu hình Firebase: dán ở tab Cài đặt (hoặc “Tạo file đã nhúng cấu hình”). Không cần sửa tay dòng dưới. */
+const FB_CONFIG = /*FBCFG*/null/*END*/;
+
+const SEED = {"items": [{"id": "g1", "cap": "tinh", "nhom": "Thi đua khen thưởng", "ten": "Xét khen thưởng trong phong trào toàn dân bảo vệ an ninh Tổ quốc", "qd": "Quyết định số 0001-BCA", "linhVuc": "Thi đua khen thưởng", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g2", "cap": "tinh", "nhom": "Chính sách", "ten": "Cấp lại thẻ bảo hiểm y tế", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g3", "cap": "tinh", "nhom": "Chính sách", "ten": "Cấp thẻ bảo hiểm y tế", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g4", "cap": "tinh", "nhom": "Chính sách", "ten": "Cấp đổi thẻ bảo hiểm y tế", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g5", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng chế độ trợ cấp một lần đối với hạ sĩ quan, chiến sĩ quân đội nhân dân, công an nhân dân tham gia chiến đấu, hoạt động ở các chiến trường B, C, K sau đó trở thành người hưởng lương; thanh niên xung phong hưởng lương từ ngân sách Nhà nước, cán bộ dân chính đảng hoạt động cách mạng ở chiến trường B, C, K từ 30-4-1975 trở về trước không có thân nhân chủ yếu (vợ hoặc chồng; bố đẻ, mẹ đẻ, bố nuôi, mẹ nuôi; con đẻ, con nuôi hợp pháp) phải trực tiếp nuôi dưỡng ở miền Bắc", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g6", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng chế độ đối với cán bộ, chiến sĩ Công an nhân dân tham gia kháng chiến chống Mỹ có dưới 20 năm công tác trong Công an nhân dân đã thôi việc, xuất ngũ về địa phương", "qd": "Quyêt định số 7065/QĐ-BCA ngày 18/10/2023", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g7", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng chế độ trợ cấp một lần đối với sĩ quan, hạ sĩ quan, cán bộ, chiến sĩ, công nhân viên Công an nhân dân trực tiếp tham gia kháng chiến chống Mỹ cứu nước ở chiến trường B, C, K trong khoảng thời gian từ ngày 20-7-1954 đến 30-4-1975, về gia đình từ ngày 31-12-1976 trở về trước, chưa được hưởng một trong các chế độ phục viên, xuất ngũ, thôi việc, bệnh binh, mất sức lao động hàng tháng và chế độ hưu trí hàng tháng, trước khi về gia đình thuộc biên chế Công an nhân dân", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g8", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng trợ cấp đối với thương binh, người được hưởng chính sách như thương binh", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g9", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét công nhận người hoạt động cách mạng trước ngày 01/01/1945 và người hoạt động cách mạng từ 01/01/1945 đến trước tổng khởi nghĩa 19/8/1945", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g10", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét công nhận liệt sỹ, cấp bằng Tổ quốc ghi công và Giấy chứng nhận gia đình liệt sỹ đối với liệt sỹ và thân nhân liệt sỹ", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g11", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng trợ cấp hàng tháng hoặc trợ cấp một lần đối với Bệnh binh", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g12", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét trợ cấp đối với người hoạt động kháng chiến bị nhiễm chất độc hoá học", "qd": "Quyết định số 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g13", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng chế độ trợ cấp đối với đối tượng hoặc thân nhân đối tượng thuộc CAND trực tiếp tham gia chiến tranh bảo vệ Tổ quốc ở biên giới Tây Nam, biên giới phía Bắc, làm nhiệm vụ truy quét Fulro ở Tây Nguyên và làm nhiệm vụ quốc tế ở Campuchia, giúp bạn Lào sau ngày 30/4/1975 ở địa bàn và thời gian quy định tại Điều 3 Nghị định số 23/2012/NĐ-CP, được sửa đổi, bổ sung bởi Nghị định số 209/2025/NĐ-CP, có đủ từ 20 năm trở lên công tác trong CAND (hoặc Quân đội nhân dân hoặc làm công tác cơ yếu) đã xuất ngũ, thôi việc trước ngày 01/4/2000", "qd": "Quyết định số 2052/QĐ-BCA ngày 20/4/2026", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g14", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng chế độ trợ cấp đối với đối tượng hoặc thân nhân đối tượng thuộc CAND tham gia chiến tranh bảo vệ Tổ quốc làm nhiệm vụ quốc tế ở Campuchia giúp bạn Lào sau ngày 30/4/1975 đã phục viên, xuất ngũ, thôi việc theo quy định tại Quyết định số 62/2011/QĐ-TTg ngày 09/11/2011 của Thủ tướng Chính phủ (ban hành kèm theo Thông tư số 132/2025/TT-BCA ngày 30/12/2025 của Bộ trưởng Bộ Công an quy định chế độ chính sách đối với các đối tượng thuộc CAND tham gia chiến tranh bảo vệ Tổ quốc, làm nhiệm vụ quốc tế ở Campuchia, giúp bạn Lào sau ngày 30/4/1975 đã phục viên, xuất ngũ, thôi việc)", "qd": "Quyết định 3407/QĐ-BCA ngày 04/6/2026 của Bộ trưởng Bộ Công an", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g15", "cap": "tinh", "nhom": "Chính sách", "ten": "Xét hưởng trợ cấp hàng tháng hoặc trợ cấp một lần đối với Anh hùng lực lượng vũ trang, Anh hùng lao động trong kháng chiến", "qd": "Quyết định 0001-BCA", "linhVuc": "Chính sách", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g16", "cap": "tinh", "nhom": "Tổ chức cán bộ", "ten": "Tuyển chọn công dân thực hiện nghĩa vụ tham gia Công an nhân dân trong Công an nhân dân tại Công an tỉnh, thành phố trực thuộc Trung ương", "qd": "Văn bản hợp nhất số 89/VBHN-BCA, ngày 26/12/2025 của Bộ Công an quy định về tuyển sinh vào các trường Công an nhân dân.", "linhVuc": "Tổ chức cán bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g17", "cap": "tinh", "nhom": "Tổ chức cán bộ", "ten": "Tuyển chọn công dân vào Công an nhân dân (thực hiện tại cấp tỉnh)", "qd": "Thông tư số 21/2023/TT-BCA ngày 22/6/2023 của Bộ Công an", "linhVuc": "Tổ chức cán bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g18", "cap": "tinh", "nhom": "Tổ chức cán bộ", "ten": "Tuyển sinh vào các trường Công an nhân dân tại Công an cấp tỉnh", "qd": "Thông tư số 101/2025/TT-BCA ngày 03 tháng 11 năm 2025", "linhVuc": "Tổ chức cán bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g19", "cap": "tinh", "nhom": "Đăng ký, quản lý con dấu", "ten": "Đăng ký lại mẫu con dấu", "qd": "Quyết định số 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Đăng ký, quản lý con dấu", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g20", "cap": "tinh", "nhom": "Đăng ký, quản lý con dấu", "ten": "Đăng ký mẫu con dấu mới", "qd": "Quyết định số 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Đăng ký, quản lý con dấu", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g21", "cap": "tinh", "nhom": "Lĩnh vực đăng ký, quản lý phương tiện giao thông cơ giới, xe mát chuyên dùng, cấp phép hoạt động phương tiện giao thông thông minh, cấp phép sử dụng thiết bị tín hiệu của xe ưu tiên", "ten": "Đăng ký, cấp chứng nhận đăng ký xe, biển số xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23/7/2026", "linhVuc": "Đăng ký, quản lý phương tiện giao thông cơ giới đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g22", "cap": "tinh", "nhom": "Lĩnh vực đăng ký, quản lý phương tiện giao thông cơ giới, xe mát chuyên dùng, cấp phép hoạt động phương tiện giao thông thông minh, cấp phép sử dụng thiết bị tín hiệu của xe ưu tiên", "ten": "Thu hồi chứng nhận đăng ký xe, biển số xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23/7/2026", "linhVuc": "Đăng ký, quản lý phương tiện giao thông cơ giới đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g23", "cap": "tinh", "nhom": "Lĩnh vực đăng ký, quản lý phương tiện giao thông cơ giới, xe mát chuyên dùng, cấp phép hoạt động phương tiện giao thông thông minh, cấp phép sử dụng thiết bị tín hiệu của xe ưu tiên", "ten": "Cấp, thu hồi giấy phép hoạt động đối với phương tiện giao thông thông minh", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23/7/2026", "linhVuc": "Đăng ký, quản lý phương tiện giao thông cơ giới đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g24", "cap": "tinh", "nhom": "Lĩnh vực đăng ký, quản lý phương tiện giao thông cơ giới, xe mát chuyên dùng, cấp phép hoạt động phương tiện giao thông thông minh, cấp phép sử dụng thiết bị tín hiệu của xe ưu tiên", "ten": "Cấp, cấp lại giấy phép sử dụng thiết bị phát tín hiệu của xe ưu tiên", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23/7/2026", "linhVuc": "Đăng ký, quản lý phương tiện giao thông cơ giới đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g25", "cap": "tinh", "nhom": "Lĩnh vực Kiểm tra kiến thức pháp luật về trật tự, an toàn giao thông đường bộ", "ten": "Đăng ký kiểm tra kiến thức pháp luật về trật tự, an toàn giao thông đường bộ để được phục hồi điểm giấy phép lái xe thực hiện tại Công an cấp tỉnh", "qd": "Luật 36.2024/QH15 ngày 27/6/2024 Luật Trật tự an toàn giao thông đường bộ; Thông tư 65/2024/TT-BCA ngày 12/11/2024 của Bộ Công an quy định kiểm tra kiến thức pháp luật về trật tự an toàn giao thông đường bộ để được phục hồi điểm giấy phép lái xe", "linhVuc": "Lĩnh vực Kiểm tra kiến thức pháp luật về trật tự, an toàn giao thông đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g26", "cap": "tinh", "nhom": "Định danh và xác thực điện tử", "ten": "Cấp tài khoản định danh điện tử mức độ 02 cho người nước ngoài", "qd": "QĐ 5349/QĐ-BCA-C06 ngày 19/7/2024", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g27", "cap": "tinh", "nhom": "Định danh và xác thực điện tử", "ten": "Khóa tài khoản định danh điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g28", "cap": "tinh", "nhom": "Định danh và xác thực điện tử", "ten": "Mở khóa tài khoản định danh điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g29", "cap": "tinh", "nhom": "Định danh và xác thực điện tử", "ten": "Khóa căn cước điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g30", "cap": "tinh", "nhom": "Định danh và xác thực điện tử", "ten": "Mở khóa căn cước điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g31", "cap": "tinh", "nhom": "Khiếu nại, tố cáo", "ten": "Giải quyết tố cáo không thuộc lĩnh vực tố tụng hình sự của công dân đối với lực lượng Công an nhân dân thực hiện tại cấp tỉnh, cấp xã (phải là cán bộ thuộc biên chế của lực lượng Công an)", "qd": "Quyết định 0001-BCA", "linhVuc": "Khiếu nại, tố cáo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g32", "cap": "tinh", "nhom": "Khiếu nại, tố cáo", "ten": "Giải quyết khiếu nại về quyết định hành chính, hành vi hành chính của công dân đối với lực lượng Công an nhân dân thực hiện tại cấp tỉnh, cấp xã (phải là cán bộ thuộc biên chế của lực lượng Công an)", "qd": "Quyết định 0001-BCA", "linhVuc": "Khiếu nại, tố cáo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g33", "cap": "tinh", "nhom": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ten": "Thẩm định thiết kế về phòng cháy chữa cháy", "qd": "Quyết định số 4118/QĐ-BCA-C07 ngày 29/6/2026", "linhVuc": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g34", "cap": "tinh", "nhom": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ten": "Thẩm duyệt thiết kế về phòng cháy và chữa cháy (trường hợp điều chỉnh thiết kế trong quá trình thi công đối với dự án đầu tư xây dựng công trình, công trình đã được cơ quan Công an cấp Giấy chứng nhận thẩm duyệt thiết kế về phòng cháy và chữa cháy mà chưa được chấp thuận kết quả nghiệm thu)", "qd": "Quyết định số 4118/QĐ-BCA-C07 ngày 29/6/2026", "linhVuc": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g35", "cap": "tinh", "nhom": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ten": "Cấp giấy phép lưu thông phương tiện phòng cháy, chữa cháy, cứu nạn, cứu hộ", "qd": "Quyết định số 4118/QĐ-BCA-C07 ngày 29/6/2026", "linhVuc": "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g36", "cap": "tinh", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp đổi Giấy chứng nhận đủ điều kiện về an ninh, trật tự để kinh doanh một số ngành, nghề đầu tư kinh doanh có điều kiện", "qd": "Quyết định 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026 ; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g37", "cap": "tinh", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp lại Giấy chứng nhận đủ điều kiện về an ninh, trật tự đối với trường hợp cơ sở kinh doanh bị thu hồi không có thời hạn", "qd": "QĐ 3116/QĐ-BCA-C06 ngày 25/5/2026; Điều 22 Nghị định số 96/2016/NĐ-CP được sửa đổi, bổ sung bởi Nghị định số 56/2023/NĐ-CP và Nghị định số 58/2026/NĐ-CP (thực hiện tại cấp tỉnh).", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g38", "cap": "tinh", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp mới Giấy chứng nhận đủ điều kiện về an ninh, trật tự để kinh doanh một số ngành, nghề đầu tư kinh doanh có điều kiện", "qd": "Quyết định 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g39", "cap": "tinh", "nhom": "Cấp, quản lý căn cước", "ten": "Cấp, cấp đổi, cấp lại thẻ Căn cước", "qd": "Quyết định 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g40", "cap": "tinh", "nhom": "Cấp, quản lý căn cước", "ten": "Khai thác thông tin của công dân, người gốc Việt Nam chưa xác định được quốc tịch trong cơ sở dữ liệu quốc gia về dân cư", "qd": "Quyết định 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g41", "cap": "tinh", "nhom": "Cấp, quản lý căn cước", "ten": "Khai thác thông tin của công dân, người gốc Việt Nam chưa xác định được quốc tịch trong cơ sở dữ liệu căn cước", "qd": "Quyết định 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g42", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép sửa chữa vũ khí quân dụng, vũ khí thể thao tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g43", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép vận chuyển vật liệu nổ quân dụng tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g44", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp lại Giấy phép sử dụng vũ khí quân dụng tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g45", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép sử dụng vũ khí thể thao tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g46", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp lại Giấy phép sử dụng vũ khí thể thao tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g47", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép vận chuyển vật liệu nổ công nghiệp tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g48", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Điều chỉnh Giấy phép vận chuyển vật liệu nổ công nghiệp tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ và pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g49", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép sử dụng vũ khí quân dụng tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g50", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép vận chuyển tiền chất thuốc nổ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g51", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Điều chỉnh Giấy phép vận chuyển tiền chất thuốc nổ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ và pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g52", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép trang bị công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g53", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép sử dụng công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g54", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép trang bị vũ khí thể thao tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g55", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép vận chuyển vũ khí quân dụng, vũ khí thể thao tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g56", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp lại Giấy phép sử dụng công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g57", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép trang bị vũ khí quân dụng tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g58", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép vận chuyển công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g59", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép sửa chữa công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g60", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Thu hồi vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ và giấy phép, giấy xác nhận, giấy chứng nhận, chứng chỉ về quản lý, sử dụng vũ khí, vật liệu nổ, tiền chất thuốc nổ, công cụ hỗ trợ tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ và pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g61", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp Giấy phép trang bị, giấy phép sử dụng vũ khí, công cụ hỗ trợ để triển lãm, trưng bày hoặc làm đạo cụ trong hoạt động văn hóa, nghệ thuật tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g62", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Đề nghị làm mất tính năng, tác dụng và xác nhận tình trạng vũ khí, công cụ hỗ trợ đã mất tính năng, tác dụng được sử dụng để triển lãm, trưng bày hoặc làm đạo cụ trong hoạt động văn hóa, nghệ thuật tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g63", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Đề nghị xác nhận tình trạng vũ khí, công cụ hỗ trợ đã mất tính năng, tác dụng được sử dụng để triển lãm, trưng bày hoặc làm đạo cụ trong hoạt động văn hóa, nghệ thuật tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g64", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Đăng ký khai báo công cụ hỗ trợ", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ và pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g65", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Đề nghị đào tạo, huấn luyện về quản lý, sử dụng vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ và cấp, cấp đổi giấy chứng nhận sử dụng vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ; chứng chỉ quản lý kho, nơi cất giữ vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ tại Công an tỉnh, thành phố Trực thuộc Trung ương", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g66", "cap": "tinh", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Cấp lại giấy chứng nhận sử dụng vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ; chứng chỉ quản lý kho, nơi cất giữ vũ khí, vật liệu nổ quân dụng, công cụ hỗ trợ", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g67", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Đề nghị huấn luyện kỹ thuật an toàn trong sản xuất, quản lý, bảo quản, sử dụng pháo hoa, pháo hoa nổ, thuốc pháo", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực quản lý, sử dụng pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g68", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Đề nghị cấp giấy chứng nhận huấn luyện kỹ thuật an toàn trong sản xuất, quản lý, bảo quản, sử dụng, pháo hoa, pháo hoa nổ, thuốc pháo", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực quản lý, sử dụng pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g69", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Đề nghị tự huấn luyện kỹ thuật an toàn trong sản xuất, quản lý, bảo quản, sử dụng pháo hoa, pháo hoa nổ, thuốc pháo", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực quản lý, sử dụng pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g70", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Đề nghị kiểm tra, cấp Giấy chứng nhận huấn luyện kỹ thuật an toàn trong sản xuất, quản lý, bảo quản, sử dụng pháo hoa, pháo hoa nổ, thuốc pháo", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực quản lý, sử dụng pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g71", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Cấp giấy phép vận chuyển pháo hoa, thuốc pháo hoa để sản xuất kinh doanh tại Công an tỉnh, thành phố trực thuộc trung ương", "qd": "Quyết định số 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g72", "cap": "tinh", "nhom": "Lĩnh vực quản lý, sử dụng pháo", "ten": "Thủ tục cấp Giấy phép vận chuyển pháo hoa nổ, thuốc pháo nổ", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực quản lý, sử dụng pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g73", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp hộ chiếu phổ thông ở trong nước cho công dân Việt nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4245/BCA-A08 ngày 01/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g74", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Khôi phục giá trị sử dụng hộ chiếu phổ thông", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4245/BCA-A08 ngày 01/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g75", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất hộ chiếu phổ thông", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4245/BCA-A08 ngày 01/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g76", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp thị thực cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g77", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp thẻ tạm trú cho người nước ngoài tại Việt Nam tại Công an cấp tỉnh", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g78", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Gia hạn tạm trú cho người đã được cấp giấy miễn thị thực", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g79", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Gia hạn tạm trú cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g80", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp thẻ thường trú cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g81", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp đổi thẻ thường trú cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g82", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp lại thẻ thường trú cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g83", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp giấy phép vào khu vực cấm, khu vực biên giới cho người nước ngoài tại Công an cấp tỉnh", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g84", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp giấy phép xuất nhập cảnh cho người không quốc tịch cư trú tại Việt Nam", "qd": "QĐ 5568/QĐ-BCA ngày 15/8/2023; Sửa đổi bổ sung theo Quyết định Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g85", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp lại giấy phép xuất nhập cảnh cho người không quốc tịch cư trú tại Việt Nam", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Sửa đổi bổ sung theo Quyết định Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g86", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất giấy thông hành", "qd": "Quyết định số 5283/QĐ-BCA ngày 18/7/2024", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g87", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Xác nhận, cung cấp thông tin liên quan đến xuất nhập cảnh của công dân Việt Nam", "qd": "Quyết định số 5283/QĐ-BCA ngày 18/7/2024; Sửa đổi bổ sung theo Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g88", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp giấy thông hành nhập, xuất cảnh cho công dân Việt Nam sang du lịch các tỉnh, thành phố biên giới Trung Quốc tiếp giáp với Việt Nam", "qd": "Thông tư 43/2011/TT-BCA ngày 29/6/2011", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g89", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp tem \"AB\" cho công dân Việt Nam xuất cảnh sang Cộng hòa Cuba, Cộng hòa nhân dân Trung Hoa", "qd": "Quyết định số 783/QĐ-BCA-QLXNC", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g90", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp tem \"AB\" cho công dân Việt Nam xuất cảnh sang Cộng hòa Cuba, Cộng hòa dân chủ nhân dân Lào", "qd": "Quyết định số 783/QĐ-BCA-QLXNC", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g91", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp lại team \"AB\" trong trường hợp hộ chiếu bị mất, hư hỏng ở trong nước", "qd": "Quyết định số 783/QĐ-BCA-QLXNC", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g92", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp lại tem \"AB\" cho công dân Việt Nam ở trong nước xuất cảnh sang Cộng hòa Cuba, Cộng hòa dân chủ nhân dân Lào, Cộng hòa nhân dân Trung Hoa do hết hạn", "qd": "Quyết định số 783/QĐ-BCA-QLXNC", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g93", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp thẻ thường trú cho người nước nước ngoài là nhà đầu tư quan trọng, chuyên gia, nhà khoa học, người có tài năng đặc biệt, nhà quản lý cấp cao làm việc lâu dài tại cơ quan, tổ chức có trụ sở tại trung tâm tài chính quốc tế", "qd": "Quyết định 4082/QĐ-BCA-QLXNC ngày 26/6/2026; Quyết định số 4946/QĐ-BCA-QLXNC ngày 05/8/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g94", "cap": "tinh", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất thẻ ABTC cứng", "qd": "Quyết định 4246/QĐ-BCA-QLXNC ngày 01/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g95", "cap": "tinh", "nhom": "Lĩnh vực cai nghiện ma túy", "ten": "Cấp giấy phép hoạt động cai nghiện ma túy tư nhân", "qd": "Quyết định 4960/QĐ-BCA ngày 06/8/2026", "linhVuc": "Lĩnh vực cai nghiện ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g96", "cap": "tinh", "nhom": "Lĩnh vực cai nghiện ma túy", "ten": "Cấp lại giấy phép hoạt động cai nghiện ma túy tư nhân", "qd": "Quyết định 4960/QĐ-BCA ngày 06/8/2026", "linhVuc": "Lĩnh vực cai nghiện ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g97", "cap": "tinh", "nhom": "Lĩnh vực cai nghiện ma túy", "ten": "Thu hồi giấy phép hoạt động cai nghiện ma túy tư nhân", "qd": "Quyết định 4960/QĐ-BCA ngày 06/8/2026", "linhVuc": "Lĩnh vực cai nghiện ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g98", "cap": "tinh", "nhom": "Lĩnh vực cai nghiện ma túy", "ten": "Công bố tổ chức, cá nhân đủ điều kiện cung cấp dịch vụ cai nghiện ma túy tự nguyện tại gia đình, cộng đồng", "qd": "Quyết định 4960/QĐ-BCA ngày 06/8/2026", "linhVuc": "Lĩnh vực cai nghiện ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g99", "cap": "tinh", "nhom": "Lĩnh vực cai nghiện ma túy", "ten": "Công bố lại tổ chức, cá nhân đủ điều kiện cung cấp dịch vụ cai nghiện ma túy tự nguyện tại gia đình, cộng đồng", "qd": "Quyết định 4960/QĐ-BCA ngày 06/8/2026", "linhVuc": "Lĩnh vực cai nghiện ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g100", "cap": "tinh", "nhom": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ten": "Gia hạn quyết định cấp phép nghiên cứu chất ma tuý, tiền chất thuộc thẩm quyền của Bộ Công an", "qd": "Quyết định 5065/QĐ-BCA ngày 11/8/2026", "linhVuc": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g101", "cap": "tinh", "nhom": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ten": "Gia hạn cấp giấy phép sản xuất chất ma tuý, tiền chất thuộc thẩm quyền của Bộ Công án", "qd": "Quyết định 5065/QĐ-BCA ngày 11/8/2026", "linhVuc": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g102", "cap": "tinh", "nhom": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ten": "Cấp phép vận chuyển chất ma tuý, tiền chất thuộc thẩm quyền của Bộ Công an", "qd": "Quyết định 5065/QĐ-BCA ngày 11/8/2026", "linhVuc": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g103", "cap": "tinh", "nhom": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ten": "Gia hạn cấp giấy phép xuất khẩu, nhập khẩu chất ma tuý, tiền chất thuộc thẩm quyền của Bộ Công an", "qd": "Quyết định 5065/QĐ-BCA ngày 11/8/2026", "linhVuc": "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g104", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Cấp, cấp lại giấy phép sát hạch cho trung tâm sát hạch lái xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g105", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Chấp thuận, chấp thuận lại hoạt động của sân tập lái để sát hạch lái xe mô tô", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g106", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Thu hồi giấy phép sát hạch; thu hồi chấp thuận hoạt động của sân tập lái để sát hạch lái xe mô tô", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g107", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Đổi, cấp lại giấy phép lái xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g108", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Đổi giấy phép lái xe quân sự, Công an", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g109", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Cấp Giấy phép lái xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g110", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Đổi giấy phép lái xe của người nước ngoài", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g111", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Thu hồi giấy phép lái xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g112", "cap": "tinh", "nhom": "Sát hạch, cấp giấy phép lái xe", "ten": "Cấp giấy phép lái xe quốc tế", "qd": "Quyết định số 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "Sát hạch, cấp giấy phép lái xe;", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g113", "cap": "tinh", "nhom": "Cấp phiếu Lý lịch tư pháp", "ten": "Cấp phiếu lý lịch tư pháp cho công dân Việt Nam, người nước ngoài đang cư trú tại Việt Nam", "qd": "Quyết định số 4192/QĐ-BCA ngày 30/6/2026", "linhVuc": "Lý lịch tư pháp", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g114", "cap": "tinh", "nhom": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ thuộc phạm vi quản lý của Bộ Công an", "ten": "Lập hồ sơ đề nghị chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ", "qd": "Quyết định số 5395/QĐ-BCA ngày 24/8/2026", "linhVuc": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g115", "cap": "tinh", "nhom": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ thuộc phạm vi quản lý của Bộ Công an", "ten": "Đề nghị chi hỗ trợ từ quỹ giảm thiểu thiệt hai tai nạn giao thông đường bộ", "qd": "Quyết định số 5395/QĐ-BCA ngày 24/8/2026", "linhVuc": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g116", "cap": "tinh", "nhom": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ thuộc phạm vi quản lý của Bộ Công an", "ten": "Tổ chức thực hiện thông báo quyết định về việc chi hỗ trợ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ", "qd": "Quyết định số 5395/QĐ-BCA ngày 24/8/2026", "linhVuc": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g117", "cap": "tinh", "nhom": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ thuộc phạm vi quản lý của Bộ Công an", "ten": "Thẩm định hồ sơ đề nghị chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ", "qd": "Quyết định số 5395/QĐ-BCA ngày 24/8/2026", "linhVuc": "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g118", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Cấp, cấp đổi, cấp lại thẻ căn cước", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g119", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Khai thác thông tin của công dân, người gốc Việt Nam chưa xác định được quốc tịch trong cơ sở dữ liệu quốc gia về dân cư", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g120", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Khai thác thông tin của công dân, người gốc Việt Nam chưa xác định được quốc tịch trong cơ sở dữ liệu căn cước", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g121", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Thu thập, cập nhật thông tin sinh trắc học về AND, giọng nói vào cơ sở dữ liệu căn cước", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g122", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Thu thập, cập nhật điều chỉnh thông tin của người gốc Việt Nam chưa xác định được quốc tịch vào cơ sở dữ liệu quốc gia về dân cư, cơ sở dữ liệu căn cước và cấp, cấp đổi, cấp lại giấy chứng nhận căn cước", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g123", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Điều chỉnh thông tin trong Cơ sở dữ liệu quốc gia về dân cư theo đề nghị của công dân", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g124", "cap": "xa", "nhom": "Cấp, quản lý căn cước", "ten": "Tích hợp, cập nhật, điều chỉnh thông tin trên thẻ căn cước", "qd": "Quyết định số 5230/QĐ-BCA-C06 ngày 18/8/2026", "linhVuc": "Cấp, quản lý căn cước", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g125", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Gia hạn tạm trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g126", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Thông báo lưu trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g127", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Xóa đăng ký thường trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g128", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Khai báo tạm vắng", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g129", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Đăng ký tạm trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g130", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Đăng ký thường trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g131", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Tách hộ", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g132", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Điều chỉnh thông tin về cư trú trong Cơ sở dữ liệu về cư trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g133", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Khai báo thông tin về cư trú đối với người chưa đủ điều kiện đăng ký thường trú, đăng ký tạm trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g134", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Xác nhận thông tin về cư trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g135", "cap": "xa", "nhom": "Đăng ký, quản lý cư trú", "ten": "Xoá Đăng ký tạm trú", "qd": "Quyết định số 9354/QĐ-BCA-C06 ngày 20/11/2025", "linhVuc": "Đăng ký, quản lý cư trú", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g136", "cap": "xa", "nhom": "Đăng ký, quản lý phương tiện giao thông cơ giới, xe máy chuyên dùng; cấp phép hoạt động phương tiện giao thông thông minh; cấp phép sử dụng tín hiệu của xe ưu tiên", "ten": "Đăng ký, cấp chứng nhận đăng ký xe, biển số xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g137", "cap": "xa", "nhom": "Đăng ký, quản lý phương tiện giao thông cơ giới, xe máy chuyên dùng; cấp phép hoạt động phương tiện giao thông thông minh; cấp phép sử dụng tín hiệu của xe ưu tiên", "ten": "Thu hồi chứng nhận đăng ký xe, biển số xe", "qd": "Quyết định 4685/QĐ-BCA-C08 ngày 23 tháng 7 năm 2026", "linhVuc": "", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g138", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Cấp tài khoản định danh điện tử mức độ 02, căn cước điện tử cho công dân Việt Nam", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g139", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Khóa tài khoản định danh điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g140", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Mở khóa tài khoản định danh điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g141", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Khóa căn cước điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g142", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Mở khóa căn cước điện tử", "qd": "Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g143", "cap": "xa", "nhom": "Định danh và xác thực điện tử", "ten": "Cấp tài khoản định danh điện tử cho cơ quan, tổ chức", "qd": "Phân cấp theo Hướng dẫn số 08/HD-BCA-V03 ngày 17/2/2025 của Bộ trưởng BCA; Quyết định số 5709/QĐ-BCA-C06, ngày 01/7/2025", "linhVuc": "Định danh và xác thực điện tử", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g144", "cap": "xa", "nhom": "Khiếu nại, tố cáo", "ten": "Giải quyết tố cáo không thuộc lĩnh vực tố tụng hình sự của công dân đối với lực lượng Công an nhân dân thực hiện tại cấp tỉnh, cấp xã (phải là cán bộ thuộc biên chế của lực lượng Công an)", "qd": "Quyết định 0001-BCA", "linhVuc": "Khiếu nại, tố cáo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g145", "cap": "xa", "nhom": "Khiếu nại, tố cáo", "ten": "Giải quyết khiếu nại về quyết định hành chính, hành vi hành chính của công dân đối với lực lượng Công an nhân dân thực hiện tại cấp tỉnh, cấp xã (phải là cán bộ thuộc biên chế của lực lượng Công an)", "qd": "Quyết định 0001-BCA", "linhVuc": "Khiếu nại, tố cáo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g146", "cap": "xa", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp đổi Giấy chứng nhận đủ điều kiện về an ninh, trật tự để kinh doanh một số ngành, nghề đầu tư kinh doanh có điều kiện (thực hiện ở cấp xã)", "qd": "Quyết định số 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g147", "cap": "xa", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp lại Giấy chứng nhận đủ điều kiện về an ninh, trật tự đối với trường hợp cơ sở kinh doanh bị thu hồi không có thời hạn", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g148", "cap": "xa", "nhom": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ten": "Cấp mới Giấy chứng nhận đủ điều kiện về an ninh, trật tự để kinh doanh một số ngành, nghề đầu tư kinh doanh có điều kiện (thực hiện ở cấp xã)", "qd": "Quyết định số 5625/QĐ-BCA-C06 ngày 15/8/2023; Quyết định số 1523/QĐ-BCA-C06 ngày 26/3/2026 ; Nghị định 58/2026/NĐ-CP ngày 13/2/2026; Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g149", "cap": "xa", "nhom": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "ten": "Khai báo vũ khí thô sơ là hiện vật trưng bày, triển lãm, làm đồ gia bảo", "qd": "Quyết định số 885/QĐ-BCA ngày 17/02/2025", "linhVuc": "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ và pháo", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g150", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Khai báo tạm trú cho người nước ngoài tại Việt Nam", "qd": "Quyết định số 4435/QĐ-BCA-QLXNC ngày 10/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g151", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất hộ chiếu phổ thông", "qd": "Quyết định số 5568/QĐ-BCA ngày 15/8/2023; Quyết định 4245/BCA-A08 ngày 01/7/2026", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g152", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất thẻ ABTC cứng", "qd": "Quyết định số 4977/QĐ-BCA ngày 14/7/2023", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g153", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Trình báo mất giấy thông hành", "qd": "Quyết định số 5283/QĐ-BCA ngày 18/7/2024", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g154", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp giấy thông hành xuất, nhập cảnh vùng biên giới cho công dân Việt Nam thường trú tại đơn vị hành chính cấp xã tiếp giáp đường biên giới Việt Nam - Trung Quốc", "qd": "Quyết định số 5283/QĐ-BCA ngày 18/7/2024; Sửa đổi bổ sung theo Quyết định số Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g155", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Xác nhận cung cấp thông tin liên quan đến xuất nhập cảnh của công dân Việt Nam", "qd": "Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g156", "cap": "xa", "nhom": "Quản lý xuất nhập cảnh", "ten": "Cấp giấy thông hành xuất, nhập cảnh vùng biên giới Việt Nam- Trung Quốc cho cán bộ, công chức làm việc tại các cơ quan nhà nước có trụ sở đóng tại đơn vị hành chính cấp xã thuộc tỉnh của Việt Nam tiếp giáp đường biên giới Việt Nam- Trung Quốc", "qd": "Quyết định 8258/QĐ-BCA-QLXNC ngày 08/10/2025", "linhVuc": "Quản lý xuất nhập cảnh", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g157", "cap": "xa", "nhom": "Tổ chức cai nghiện ma túy và quản lý sau cai nghiện", "ten": "Đăng kí cai nghiện ma túy tự nguyện", "qd": "Quyết định 7886/QĐ-BCA ngày 19/9/2025", "linhVuc": "Tổ chức cai nghiện ma túy và quản lý sau cai nghiện; Công an xã phối hợp UBND cấp xã", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g158", "cap": "xa", "nhom": "Lĩnh vực quản lý con dấu", "ten": "Thủ tục đăng ký mẫu con dấu mới", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực đăng ký, quản lý con dấu", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}, {"id": "g159", "cap": "xa", "nhom": "Lĩnh vực quản lý con dấu", "ten": "Thủ tục đăng ký lại mẫu con dấu", "qd": "Quyết định số 3116/QĐ-BCA-C06 ngày 25/5/2026", "linhVuc": "Lĩnh vực đăng ký, quản lý con dấu", "ma": "", "tt": "", "status": "hh", "ls": [], "noiDung": {}, "ver": 0, "vers": []}], "nhom": {"tinh": ["Thi đua khen thưởng", "Chính sách", "Tổ chức cán bộ", "Đăng ký, quản lý con dấu", "Lĩnh vực đăng ký, quản lý phương tiện giao thông cơ giới, xe mát chuyên dùng, cấp phép hoạt động phương tiện giao thông thông minh, cấp phép sử dụng thiết bị tín hiệu của xe ưu tiên", "Lĩnh vực Kiểm tra kiến thức pháp luật về trật tự, an toàn giao thông đường bộ", "Định danh và xác thực điện tử", "Khiếu nại, tố cáo", "Phòng cháy, chữa cháy và cứu nạn cứu hộ", "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "Cấp, quản lý căn cước", "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "Lĩnh vực quản lý, sử dụng pháo", "Quản lý xuất nhập cảnh", "Lĩnh vực cai nghiện ma túy", "Lĩnh vực kiểm soát các hoạt động hợp pháp liên quan đến ma túy", "Sát hạch, cấp giấy phép lái xe", "Cấp phiếu Lý lịch tư pháp", "Chi hỗ trợ từ quỹ giảm thiểu thiệt hại tai nạn giao thông đường bộ trong lĩnh vực bảo đảm trật tự , an toàn giao thông đường bộ thuộc phạm vi quản lý của Bộ Công an"], "xa": ["Cấp, quản lý căn cước", "Đăng ký, quản lý cư trú", "Đăng ký, quản lý phương tiện giao thông cơ giới, xe máy chuyên dùng; cấp phép hoạt động phương tiện giao thông thông minh; cấp phép sử dụng tín hiệu của xe ưu tiên", "Định danh và xác thực điện tử", "Khiếu nại, tố cáo", "Quản lý ngành nghề đầu tư, kinh doanh có điều kiện về an ninh, trật tự", "Quản lý vũ khí, vật liệu nổ, công cụ hỗ trợ", "Quản lý xuất nhập cảnh", "Tổ chức cai nghiện ma túy và quản lý sau cai nghiện", "Lĩnh vực quản lý con dấu"]}, "title": " DANH MỤC THỦ TỤC HÀNH CHÍNH  PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP \nTHUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH TUYÊN QUANG\n (Kèm theo Quyết định số             /QĐ-CAT-TM ngày        /         /2026)\n"};
+
+const CAN_CU_MAC_DINH = [
+"Căn cứ Nghị định 92/2017/NĐ-CP ngày 07/8/2017 của Chính phủ sửa đổi, bổ sung một số điều của các Nghị định liên quan đến kiểm soát thủ tục hành chính;",
+"Căn cứ Nghị định 184/2025/NĐ-CP ngày 01/7/2025 của Chính phủ quy định phân định thẩm quyền khi tổ chức chính quyền địa phương 02 cấp và sửa đổi, bổ sung một số điều của các Nghị định của Chính phủ trong lĩnh vực “an ninh trật tự”;",
+"Căn cứ Quyết định số 1058/QĐ-CAT-TM ngày 27/01/2026 của Giám đốc Công an tỉnh Tuyên Quang về công khai áp dụng Bộ thủ tục hành chính thuộc thẩm quyền giải quyết của Công an tỉnh Tuyên Quang;",
+"Xét đề nghị của Phòng Tham mưu Công an tỉnh."
+];
+
+/*CORE*/
+const NDF=[['trinhTu','Trình tự thực hiện'],['cachThuc','Cách thức thực hiện'],['hoSo','Thành phần, số lượng hồ sơ'],['thoiHan','Thời hạn giải quyết'],['doiTuong','Đối tượng thực hiện'],['coQuan','Cơ quan thực hiện'],['ketQua','Kết quả thực hiện'],['phi','Phí, lệ phí'],['mauDon','Tên mẫu đơn, mẫu tờ khai'],['yeuCau','Yêu cầu, điều kiện thực hiện'],['canCu','Căn cứ pháp lý']];
+const AIKEY={trinh_tu:'trinhTu',cach_thuc:'cachThuc',ho_so:'hoSo',thoi_han:'thoiHan',doi_tuong:'doiTuong',co_quan:'coQuan',ket_qua:'ketQua',phi:'phi',mau_don:'mauDon',yeu_cau:'yeuCau',can_cu:'canCu'};
+const ndKey=o=>JSON.stringify(NDF.map(f=>String((o&&o[f[0]])||'').trim()));
+const ndEmpty=o=>NDF.every(f=>!String((o&&o[f[0]])||'').trim());
+const lastVer=x=>(x.vers||[]).slice(-1)[0];
+const isDirty=x=>ndKey(x.noiDung)!==ndKey(lastVer(x)&&lastVer(x).noiDung);
+const mapAI=j=>{const o={};Object.keys(AIKEY).forEach(k=>{const v=j&&j[k];o[AIKEY[k]]=Array.isArray(v)?v.join('\n'):String(v||'')});return o};
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function sim(a,b){const A=new Set(norm(a).split(' ')),B=new Set(norm(b).split(' '));let i=0;A.forEach(w=>{if(B.has(w))i++});const u=A.size+B.size-i;return u?i/u:0}
+function guessNhom(S,it,meta){const gs=S.nhom[it.cap]||[];const lv=it.linh_vuc||meta.linh_vuc||'';let best='',bs=0;gs.forEach(g=>{const s=sim(lv,g);if(s>bs){bs=s;best=g}});return bs>=.4?best:(lv||gs[0]||'')}
+function buildRows(S,res){
+  const live=S.items.filter(x=>x.status!=='bb');
+  const rows=(res.items||[]).map((it,i)=>({i,src:it,act:it.hanh_dong,cap:it.cap,val:'',need:false,note:'',cands:[],nhom:guessNhom(S,it,res),nd:null,noiSt:''}));
+  const gone=new Set();
+  const find=(it,ex)=>live.filter(x=>x.cap===it.cap&&!ex.has(x.id)).map(x=>({x,s:(it.ma_tthc&&x.ma&&x.ma===it.ma_tthc)?1:sim(it.ten,x.ten)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).slice(0,4);
+  rows.forEach(r=>{const it=r.src;
+    if(it.cap==='trung_uong'){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
+    if(r.act==='moi')return;
+    const c=find(it,new Set());r.cands=c;const t=c[0],s2=c[1];
+    if(t&&t.s>=.95&&(!s2||s2.s<.95)){r.val=t.x.id;if(r.act==='bai_bo')gone.add(t.x.id)}
+    else{r.need=true;r.note=c.length?'Có thể khớp nhiều TTHC – chọn đúng TTHC':'Không tìm thấy TTHC tương ứng trong danh mục'}
+  });
+  rows.forEach(r=>{const it=r.src;if(r.act!=='moi'||it.cap==='trung_uong')return;
+    const c=find(it,gone);r.cands=c;
+    if(c[0]&&c[0].s>=.8){r.need=true;r.note='Tên gần giống TTHC đang có – là thêm mới hay chỉ sửa đổi?'}else r.val='new';
+  });
+  return rows;
+}
+function counts(S){
+  const live=S.items.filter(x=>x.status!=='bb');
+  const c=(f)=>S.items.filter(f).length;
+  const per=cap=>({hh:live.filter(x=>x.cap===cap).length,moi:c(x=>x.cap===cap&&x.tt==='moi'),sua:c(x=>x.cap===cap&&x.tt==='sua'),bb:c(x=>x.cap===cap&&x.tt==='bai_bo')});
+  return {hh:live.length,moi:c(x=>x.tt==='moi'),sua:c(x=>x.tt==='sua'),bb:c(x=>x.tt==='bai_bo'),tinh:per('tinh'),xa:per('xa')};
+}
+function groupsOf(S,cap){
+  const live=S.items.filter(x=>x.status!=='bb'&&x.cap===cap);
+  return (S.nhom[cap]||[]).filter(g=>live.some(x=>x.nhom===g)).map(g=>({ten:g,items:live.filter(x=>x.nhom===g)}));
+}
+/*ENDCORE*/
+
+/* ===== Trạng thái ===== */
+let S=null,db=null,auth=null,USER=null,TAB='tong',FILTER='all',R=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const qdText=(so,ngay)=>`Quyết định số ${so}${ngay?' ngày '+ngay:''}`;
+const today=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
+function seed(){return {items:JSON.parse(JSON.stringify(SEED.items)),nhom:JSON.parse(JSON.stringify(SEED.nhom)),qds:[],title:SEED.title,cfg:{soQD:'',ngayQD:'ngày      tháng      năm 2026',canCu:CAN_CU_MAC_DINH.join('\n'),chucDanh:'GIÁM ĐỐC',nguoiKy:'Thiếu tướng Nguyễn Đức Thuận',baseUrl:''}}}
+const fbCfg=()=>{if(FB_CONFIG)return FB_CONFIG;try{return JSON.parse(localStorage.getItem('fb_config')||'null')}catch(e){return null}};
+
+/* ===== Lưu trữ: local hoặc Firestore (mỗi TTHC 1 tài liệu) ===== */
+const sent=new Map();
+const metaOf=()=>({nhom:S.nhom,qds:S.qds,cfg:S.cfg,title:S.title,order:S.items.map(x=>x.id)});
+async function save(){
+  if(!db){localStorage.setItem('tthc_v1',JSON.stringify(S));return}
+  try{
+    const b=db.batch();let n=0;const mj=JSON.stringify(metaOf());
+    if(sent.get('__meta')!==mj){b.set(db.collection('meta').doc('main'),{json:mj});n++}
+    const upd=[];
+    S.items.forEach(x=>{const j=JSON.stringify(x);if(sent.get(x.id)!==j){b.set(db.collection('items').doc(x.id),{json:j});upd.push([x.id,j]);n++}});
+    if(!n)return;
+    await b.commit();sent.set('__meta',mj);upd.forEach(([k,j])=>sent.set(k,j));
+  }catch(e){console.error(e);alert('Lưu lên Firebase lỗi: '+(e.code||'')+' '+e.message+'\nKiểm tra tab Cài đặt (quy tắc Firestore, đăng nhập).')}
+}
+async function loadCloud(){
+  const m=await db.collection('meta').doc('main').get();const its=await db.collection('items').get();
+  sent.clear();
+  if(!m.exists&&its.empty){S=seed();await save();return 'seed'}
+  const meta=JSON.parse(m.data().json);const map={};its.docs.forEach(d=>{map[d.id]=JSON.parse(d.data().json);sent.set(d.id,d.data().json)});
+  const items=[];(meta.order||[]).forEach(id=>{if(map[id]){items.push(map[id]);delete map[id]}});Object.values(map).forEach(x=>items.push(x));
+  S={items,nhom:meta.nhom,qds:meta.qds||[],cfg:meta.cfg,title:meta.title};sent.set('__meta',JSON.stringify(metaOf()));
+  S.cfg.baseUrl=S.cfg.baseUrl||'';
+}
+async function publishPub(x,v){ // bản công khai cho người quét QR: ai cũng đọc được, chỉ tài khoản đăng nhập mới ghi
+  if(!db)return;
+  const base={id:x.id,ten:x.ten,cap:x.cap,nhom:x.nhom};
+  const b=db.batch();
+  b.set(db.collection('pub').doc(x.id+'__'+v.ver),{...base,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung});
+  b.set(db.collection('pub').doc(x.id+'__latest'),{ver:v.ver});
+  await b.commit();
+}
+
+/* ===== QR do hệ thống tự sinh ===== */
+const baseUrl=()=>{const u=(S&&S.cfg.baseUrl||'').trim();if(u)return u.split('#')[0];return /^https?:/.test(location.protocol)?location.origin+location.pathname:''};
+const pubUrl=(x,ver)=>`${baseUrl()}#/xem/${x.id}/${ver??x.ver}`;
+const qrCache=new Map();
+function qrUrl(t,w=240){const k=t+'|'+w;if(qrCache.has(k))return qrCache.get(k);
+  const p=new Promise(res=>QRCode.toDataURL(t,{margin:1,width:w,errorCorrectionLevel:'M'},(e,u)=>res(e?'':u)));qrCache.set(k,p);return p}
+function hydrate(){document.querySelectorAll('img[data-q]').forEach(async im=>{const u=await qrUrl(im.dataset.q,160);if(u)im.src=u;delete im.dataset.q})}
+const dataToBytes=u=>{const b=atob(u.split(',')[1]);const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function acceptVersion(x,note){ // “Chấp nhận”: chốt nội dung hiện tại thành phiên bản mới → mã QR mới
+  const v={ver:(x.ver||0)+1,ngay:today(),qd:note||((x.ls||[]).slice(-1)[0]||{}).qd||'Nhập thông tin',noiDung:JSON.parse(JSON.stringify(x.noiDung||{}))};
+  x.vers=x.vers||[];x.vers.push(v);x.ver=v.ver;return v;
+}
+
+/* ===== Khung giao diện ===== */
+const TABS=[['tong','Tổng quan'],['dm','Danh mục'],['imp','Import quyết định'],['xuat','Xuất văn bản'],['cd','Cài đặt']];
+function render(){
+  if(db&&!USER){return renderLogin()}
+  $('#nav').style.display='';
+  $('#nav').innerHTML=TABS.map(([k,v])=>`<button class="${k===TAB?'on':''}" onclick="TAB='${k}';render()">${v}</button>`).join('');
+  const c=counts(S);$('#sub').textContent=`Hiện hành ${c.hh} TTHC (cấp tỉnh ${c.tinh.hh}, cấp xã ${c.xa.hh}) • ${db?'đồng bộ Firebase':'chế độ cục bộ (chưa cấu hình Firebase)'}`;
+  $('#usr').innerHTML=USER?`<span class="mut" style="color:#a9d8c9">${esc((USER.email||'').replace('@tthc.local',''))}</span> <button onclick="auth.signOut()">Đăng xuất</button>`:'';
+  $('#app').innerHTML=({tong:vTong,dm:vDm,imp:vImp,xuat:vXuat,cd:vCd})[TAB]();
+  hydrate();
+}
+const tagOf=x=>x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
+
+/* ===== Đăng nhập ===== */
+function renderLogin(msg){
+  $('#nav').style.display='none';$('#usr').innerHTML='';$('#sub').textContent='Vui lòng đăng nhập';
+  $('#app').innerHTML=`<div class="box login"><h3>Đăng nhập</h3>${msg?`<div class="err">${esc(msg)}</div>`:''}
+  <label class="mut">Tên đăng nhập</label><input id="lu" autocomplete="username" style="width:100%"><label class="mut" style="margin-top:8px;display:block">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password" style="width:100%" onkeydown="if(event.key==='Enter')doLogin()">
+  <div class="row" style="margin-top:12px"><button class="b" onclick="doLogin()">Đăng nhập</button></div>
+  <div class="mut">Tài khoản do quản trị tạo trong Firebase Authentication (xem hướng dẫn ở tab Cài đặt).</div>
+  <details style="margin-top:10px"><summary class="mut">Cấu hình Firebase</summary>${vFbBox()}</details></div>`;
+}
+async function doLogin(){
+  let u=$('#lu').value.trim(),p=$('#lp').value;if(!u||!p){renderLogin('Nhập tên đăng nhập và mật khẩu');return}
+  const email=u.includes('@')?u:u.toLowerCase().replace(/\s+/g,'')+'@tthc.local';
+  try{await auth.signInWithEmailAndPassword(email,p)}catch(e){
+    const m={'auth/invalid-credential':'Sai tên đăng nhập hoặc mật khẩu','auth/wrong-password':'Sai mật khẩu','auth/user-not-found':'Không có tài khoản này','auth/invalid-email':'Tên đăng nhập không hợp lệ','auth/too-many-requests':'Thử sai quá nhiều lần, hãy đợi một lúc','auth/network-request-failed':'Mất kết nối mạng','auth/operation-not-allowed':'Chưa bật đăng nhập Email/Password trong Firebase Authentication','auth/user-disabled':'Tài khoản đã bị vô hiệu hóa'}[e.code];
+    renderLogin((m||'Đăng nhập lỗi')+(m?'':' ('+(e.code||e.message)+')'))}
+}
+
+/* ===== Tổng quan ===== */
+function vTong(){
+  const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
+  const line=k=>`${k.hh-k.moi+k.bb} (trước) + ${k.moi} mới − ${k.bb} bãi bỏ = <b>${k.hh}</b> hiện hành`;
+  const nc=S.items.filter(x=>x.status!=='bb'&&ndEmpty(x.noiDung)).length,wait=S.items.filter(x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)).length;
+  return `<div class="cards">
+   <div class="stat" onclick="TAB='dm';FILTER='all';render()"><b>${c.hh}</b><span>Hiện hành (tỉnh ${c.tinh.hh} • xã ${c.xa.hh})</span></div>
+   <div class="stat moi" onclick="TAB='dm';FILTER='moi';render()"><b>${c.moi}</b><span>Thêm mới (chưa công khai)</span></div>
+   <div class="stat sua" onclick="TAB='dm';FILTER='sua';render()"><b>${c.sua}</b><span>Sửa đổi, bổ sung</span></div>
+   <div class="stat bb" onclick="TAB='dm';FILTER='bb';render()"><b>${c.bb}</b><span>Bãi bỏ</span></div></div>
+  <div class="box"><h3>Đối chiếu số lượng</h3>
+   <div>Toàn bộ: ${truoc} (trước) + ${c.moi} mới − ${c.bb} bãi bỏ = <b>${c.hh}</b> hiện hành</div>
+   <div>Cấp tỉnh: ${line(c.tinh)}</div><div>Cấp xã: ${line(c.xa)}</div>
+   <div class="mut" style="margin-top:6px">Số “trước” là số của lần công khai gần nhất. Bấm “Chốt đợt công khai” sau khi quyết định công khai được ban hành để bắt đầu đợt mới.</div>
+   <div class="row" style="margin-top:8px"><button class="b" onclick="chot()" ${chg.length?'':'disabled'}>Chốt đợt công khai</button></div></div>
+  <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
+  <div class="box"><h3>Thay đổi chưa công khai (${chg.length})</h3>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}')"><td>${tagOf(x)}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Vào “Import quyết định” để nạp quyết định của Bộ.</span>'}</div>
+  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map(q=>`<div class="hist">• <b>${esc(qdText(q.so,q.ngay))}</b> – ${esc(q.veViec||'')}</div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
+}
+function chot(){
+  const so=prompt('Số, ngày của Quyết định công khai vừa ban hành (để ghi lịch sử), ví dụ 1234/QĐ-CAT-TM ngày 05/12/2026:','');
+  if(so===null)return;
+  S.items.forEach(x=>{if(x.tt){x.ls.forEach(h=>{if(!h.dot)h.dot=so||'đã công khai'});x.tt=''}});
+  save();render();
+}
+
+/* ===== Danh mục ===== */
+function vDm(){
+  const f=FILTER;
+  const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
+  const q=norm(window._q||'');
+  const list=S.items.filter(pass).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd).includes(q));
+  const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
+  let last='',h='';
+  list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
+  list.forEach((x,i)=>{const g=(x.cap==='tinh'?'CẤP TỈNH':'CẤP XÃ')+' – '+x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)}</td></tr>`;last=g}
+    const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
+    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td>${i+1}</td><td class="n">${esc(x.ten)}</td><td>${esc(x.qd)}</td><td>${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td>${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td>${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
+  return `<div class="row"><select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>
+  <input id="q" placeholder="Tìm tên, lĩnh vực, số quyết định…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(1e4,1e4)" style="min-width:260px">
+  <span class="mut">${list.length} TTHC</span><span class="sp"></span><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
+  <div class="tw"><table><tr><th>#</th><th>Tên thủ tục</th><th>Số quyết định</th><th>Trạng thái</th><th>Văn bản thay đổi gần nhất</th><th>QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
+}
+
+/* ===== Hộp sửa một TTHC (thông tin + nội dung + chấp nhận → QR) ===== */
+function edit(id){
+  const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
+  window._ed=x;const lv=lastVer(x);
+  const nopts=cap=>(S.nhom[cap]||[]).map(g=>`<option ${g===x.nhom?'selected':''}>${esc(g)}</option>`).join('');
+  const fields=NDF.map(([k,t])=>{const cur=(x.noiDung||{})[k]||'',old=lv?(lv.noiDung[k]||''):'';const ch=lv&&cur.trim()!==old.trim();
+    return `<label>${t}${ch?' <span class="tag sua">đã đổi so với bản đang công khai</span>':''}</label><textarea class="${ch?'chg':''}" rows="${Math.min(10,Math.max(2,cur.split('\n').length+1))}" data-f="${k}">${esc(cur)}</textarea>${ch?`<details><summary class="mut">Bản đang công khai (v${lv.ver})</summary><div class="hist" style="white-space:pre-wrap">${esc(old)||'(trống)'}</div><button class="b sm alt" onclick="oldField('${k}')">↶ Lấy lại bản cũ</button></details>`:''}`}).join('');
+  $('#dlg').innerHTML=`<div class="dl" style="overflow:auto;max-height:90vh"><h3 style="margin:0">${id?'Thủ tục hành chính':'Thêm TTHC'} ${tagOf(x)}</h3>
+  <label>Tên thủ tục hành chính</label><input id="e_ten" value="${esc(x.ten)}">
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div><label>Cấp</label><select id="e_cap" ${id?'disabled':''} onchange="document.getElementById('e_nhom').innerHTML=(S.nhom[this.value]||[]).map(g=>'<option>'+g+'</option>').join('')"><option value="tinh" ${x.cap==='tinh'?'selected':''}>Cấp tỉnh</option><option value="xa" ${x.cap==='xa'?'selected':''}>Cấp xã</option></select></div>
+  <div><label>Nhóm lĩnh vực (cột Nhóm)</label><select id="e_nhom">${nopts(x.cap)}</select></div></div>
+  <label>Số quyết định (cột “Số quyết định”)</label><input id="e_qd" value="${esc(x.qd)}">
+  <label>Lĩnh vực (cột “Lĩnh vực”)</label><input id="e_lv" value="${esc(x.linhVuc)}">
+  <label>Mã TTHC (nếu có)</label><input id="e_ma" value="${esc(x.ma)}">
+  <div class="box" style="margin-top:12px;background:#f7fbf9"><b>Nội dung thủ tục</b> <span class="mut">(đây là nội dung người dân thấy khi quét mã QR)</span>
+   <div class="row" style="margin-top:6px"><input type="file" id="e_file" accept=".pdf,image/*" multiple style="width:auto"><button class="b alt sm" id="e_ai" onclick="aiFill()">Điền nội dung từ file bằng AI</button></div><div id="e_aist"></div>
+   ${fields}</div>
+  <div class="box" style="background:#f7fbf9"><b>Mã QR</b>
+   <div class="row" style="margin-top:6px">${x.ver?`<img id="e_qr" class="qrb"><div><div>Phiên bản đang công khai: <b>v${x.ver}</b> (${esc(lv.ngay)})</div><div class="mut" style="word-break:break-all">${esc(pubUrl(x))}</div><button class="b alt sm" onclick="dlQR()">Tải mã QR (PNG)</button></div>`:'<span class="mut">Chưa phát hành. Nhập nội dung rồi bấm “Chấp nhận &amp; sinh mã QR”.</span>'}</div>
+   <div class="row"><button class="b" onclick="doAccept()">Chấp nhận &amp; sinh mã QR ${x.ver?'mới (v'+(x.ver+1)+')':'(v1)'}</button><span class="mut">Mỗi lần chấp nhận tạo một phiên bản và một mã QR mới; mã QR cũ vẫn xem được bản cũ và có báo “đã có bản mới”.</span></div>
+   ${(x.vers||[]).length?`<div class="mut" style="margin-top:6px">Các phiên bản:</div>${x.vers.slice().reverse().map(v=>`<div class="hist">• v${v.ver} – ${esc(v.ngay)} – ${esc(v.qd)} <a href="${esc(pubUrl(x,v.ver))}" target="_blank">mở</a></div>`).join('')}`:''}</div>
+  ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
+  <div class="row" style="margin-top:14px"><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div>`;
+  $('#dlg').showModal();if(x.ver)qrUrl(pubUrl(x),220).then(u=>{const im=$('#e_qr');if(im)im.src=u});
+}
+function readForm(){
+  const x=window._ed;const isNew=!x.id;
+  const ten=$('#e_ten').value.trim();if(!ten){alert('Nhập tên TTHC');return false}
+  x.ten=ten;
+  if(isNew){x.cap=$('#e_cap').value;x.id='m'+Date.now();x.tt='moi';x.ls=[{qd:'Thêm thủ công',act:'Thêm mới'}];S.items.push(x)}
+  x.nhom=$('#e_nhom').value;x.qd=$('#e_qd').value.trim();x.linhVuc=$('#e_lv').value.trim();x.ma=$('#e_ma').value.trim();
+  x.noiDung=x.noiDung||{};document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>x.noiDung[t.dataset.f]=t.value);
+  return true;
+}
+function saveEdit(){if(!readForm())return;save();$('#dlg').close();render()}
+async function doAccept(){
+  if(!readForm())return;const x=window._ed;
+  if(ndEmpty(x.noiDung)&&!confirm('TTHC này chưa có nội dung. Vẫn phát hành mã QR?'))return;
+  if(x.ver&&!isDirty(x)&&!confirm('Nội dung không đổi so với phiên bản đang công khai. Vẫn sinh mã QR mới?'))return;
+  const v=acceptVersion(x);
+  try{await publishPub(x,v)}catch(e){x.vers.pop();x.ver=x.vers.length;alert('Không phát hành được lên Firebase: '+(e.code||e.message)+'\nKiểm tra quy tắc Firestore ở tab Cài đặt.');return}
+  await save();edit(x.id);render();
+}
+function oldField(k){const x=window._ed;const t=document.querySelector(`#dlg textarea[data-f="${k}"]`);t.value=lastVer(x).noiDung[k]||'';t.classList.remove('chg')}
+async function dlQR(){const x=window._ed;const u=await qrUrl(pubUrl(x),600);const a=document.createElement('a');a.href=u;a.download=`QR_${x.id}_v${x.ver}.png`;a.click()}
+function manualAbolish(){const x=window._ed;if(!confirm('Bãi bỏ TTHC này khỏi danh mục?'))return;x.status='bb';x.tt='bai_bo';x.ls.push({qd:'Bãi bỏ thủ công',act:'Bãi bỏ'});save();$('#dlg').close();render()}
+function restore(){const x=window._ed;x.status='hh';x.tt='';x.ls.push({qd:'Khôi phục',act:'Khôi phục'});save();$('#dlg').close();render()}
+
+/* ===== Gọi Gemini: phân loại lỗi, thử lại, ghi chi tiết ===== */
+class AIErr extends Error{constructor(kind,title,hint,detail){super(title);this.kind=kind;this.title=title;this.hint=hint||'';this.detail=detail||''}}
+const errHtml=e=>{const t=e instanceof AIErr?e:new AIErr('other','Lỗi không xác định',e&&e.message,String(e&&e.stack||e));
+  return `<div class="err"><b>${esc(t.title)}</b>${t.hint?'<br>'+esc(t.hint):''}<details><summary>Chi tiết kỹ thuật (gửi cho người hỗ trợ nếu cần)</summary><pre>${esc(t.detail||t.message)}</pre></details></div>`};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function classifyHttp(st,msg,detail){
+  const m=String(msg||'');
+  if(st===400&&/API key/i.test(m))return new AIErr('key','API key không hợp lệ','Kiểm tra lại key ở tab Cài đặt (copy đủ, không thừa dấu cách).',detail);
+  if(st===400&&/(size|large|exceed|token|limit)/i.test(m))return new AIErr('toobig','File quá lớn hoặc quá nhiều trang cho một lần đọc','Tách quyết định thành nhiều file nhỏ hơn (ví dụ danh mục riêng, nội dung riêng) hoặc nén PDF rồi thử lại.',detail);
+  if(st===400)return new AIErr('badreq','Gemini từ chối yêu cầu (400)','Có thể file hỏng/không đọc được hoặc tên model không đúng. '+m,detail);
+  if(st===401||st===403)return new AIErr('perm','Key không có quyền dùng (403)','Key bị khóa, chưa bật Generative Language API, hoặc bị giới hạn theo địa chỉ/website. '+m,detail);
+  if(st===404)return new AIErr('model','Không tìm thấy model','Tên model ở tab Cài đặt không còn hoạt động. Đổi sang model Gemini Flash mới hơn. '+m,detail);
+  if(st===429)return new AIErr('quota','Hết hạn mức gọi Gemini (429)','Gói miễn phí giới hạn số lượt/phút và token. Đợi 1–2 phút rồi bấm thử lại, hoặc dùng key có thanh toán.',detail);
+  if(st>=500)return new AIErr('server','Máy chủ Gemini đang quá tải/lỗi ('+st+')','Thường là tạm thời. Bấm thử lại sau ít phút.',detail);
+  return new AIErr('http','Lỗi HTTP '+st,m,detail);
+}
+async function gem(parts,say){
+  const key=localStorage.getItem('gemini_key')||'';if(!key)throw new AIErr('nokey','Chưa nhập Gemini API key','Vào tab Cài đặt, dán key rồi bấm Lưu.');
+  const model=localStorage.getItem('gemini_model')||'gemini-2.5-flash';
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+  const body=JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:65536}});
+  let last;
+  for(let a=0;a<3;a++){
+    if(a){say&&say(`Thử lại lần ${a}/2 …`);await sleep(a*6000)}
+    const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),240000);let rs,txt;
+    try{rs=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:ctl.signal});txt=await rs.text()}
+    catch(e){clearTimeout(tm);last=e.name==='AbortError'?new AIErr('timeout','Quá thời gian chờ (4 phút)','Quyết định nhiều trang có thể đọc lâu. Thử lại hoặc tách nhỏ file.',`model=${model}`):new AIErr('network','Không kết nối được tới Gemini','Kiểm tra mạng/VPN/tường lửa; một số mạng nội bộ chặn generativelanguage.googleapis.com.',`${e.name}: ${e.message}`);continue}
+    clearTimeout(tm);
+    let j=null;try{j=JSON.parse(txt)}catch(e){}
+    const det=`HTTP ${rs.status} • model=${model} • phản hồi: ${txt.slice(0,700)}`;
+    if(!rs.ok){last=classifyHttp(rs.status,j&&j.error&&j.error.message,det);if(['quota','server'].includes(last.kind))continue;throw last}
+    const c=j&&j.candidates&&j.candidates[0];
+    const meta=`finishReason=${c&&c.finishReason} • token vào=${j&&j.usageMetadata&&j.usageMetadata.promptTokenCount} • token ra=${j&&j.usageMetadata&&j.usageMetadata.candidatesTokenCount} • model=${model}`;
+    if(j&&j.promptFeedback&&j.promptFeedback.blockReason)throw new AIErr('blocked','Gemini chặn nội dung ('+j.promptFeedback.blockReason+')','Thử lại, hoặc chia nhỏ tài liệu.',meta);
+    const out=(c&&c.content&&c.content.parts||[]).map(p=>p.text||'').join('');
+    if(!out){last=new AIErr('empty','Gemini không trả về nội dung','Lý do kết thúc: '+(c&&c.finishReason||'không rõ')+'. Thường là tạm thời hoặc file không đọc được.',meta+' • '+txt.slice(0,400));continue}
+    if(c.finishReason==='MAX_TOKENS')throw new AIErr('truncated','Kết quả bị cắt giữa chừng (quá dài)','Quyết định có quá nhiều nội dung cho một lần trả lời. Tách nhỏ file hoặc đọc từng TTHC.',meta+' • đuôi: '+out.slice(-300));
+    return {text:out,meta};
+  }
+  throw last;
+}
+function parseJSON(t,meta){
+  let s=String(t).trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  try{return JSON.parse(s)}catch(e){}
+  const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
+  throw new AIErr('badjson','AI trả về dữ liệu không đúng định dạng','Bấm thử lại; nếu vẫn lỗi hãy tách file nhỏ hơn.',(meta||'')+' • đầu: '+s.slice(0,400)+' … đuôi: '+s.slice(-200));
+}
+async function readFiles(fs){
+  fs=[...fs];if(!fs.length)throw new AIErr('nofile','Chưa chọn file','Chọn PDF hoặc ảnh quyết định.');
+  let tot=0;
+  for(const f of fs){tot+=f.size;if(!/pdf|image\//i.test(f.type)&&!/\.(pdf|jpe?g|png|webp)$/i.test(f.name))throw new AIErr('type','File không phải PDF/ảnh: '+f.name,'Chỉ nhận PDF, JPG, PNG, WEBP.')}
+  if(tot>14*1024*1024)throw new AIErr('toobig','Tổng dung lượng '+(tot/1048576).toFixed(1)+' MB quá lớn','Gemini nhận tối đa khoảng 14 MB mỗi lần gửi. Nén PDF hoặc tách thành nhiều file.');
+  return Promise.all(fs.map(f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({inline_data:{mime_type:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':'image/jpeg'),data:r.result.split(',')[1]}});r.onerror=()=>rej(new AIErr('read','Không đọc được file '+f.name,'File có thể bị hỏng.'));r.readAsDataURL(f)})));
+}
+const PROMPT_A=`Bạn đọc Quyết định của Bộ trưởng Bộ Công an công bố thủ tục hành chính (TTHC). Trả về DUY NHẤT một JSON:
+{"so_qd":"6963/QĐ-BCA-C06","ngay":"29/10/2026","ve_viec":"Về việc công bố ... (chép đúng trích yếu)","linh_vuc":"Định danh và xác thực điện tử","tong":{"moi":7,"sua_doi":4,"bai_bo":21},
+"items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|xa","ma_tthc":"","ten":"","co_quan":""}]}
+Quy tắc:
+- Lấy ĐỦ mọi TTHC ở Phần I (danh mục): mục “TTHC mới” → moi, “được sửa đổi, bổ sung” → sua_doi, “bị bãi bỏ” → bai_bo. Mỗi dòng của bảng là 1 item, kể cả khi trùng tên ở cấp khác nhau.
+- cap: mục “A. cấp trung ương” (cơ quan thực hiện là Cục/Bộ Công an) → trung_uong; “B. cấp tỉnh” (Phòng…, cơ quan quản lý xuất nhập cảnh Công an cấp tỉnh) → tinh; “C. cấp xã” (Công an xã, phường, đặc khu) → xa. Bảng bãi bỏ không chia A/B/C: suy ra cấp từ cột “Cơ quan thực hiện”.
+- ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
+- tong: số lượng ghi ở Điều 1 của quyết định.
+Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
+const promptB=(ten,cap)=>`Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${cap==='tinh'?'cấp tỉnh':'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và chép NGUYÊN VĂN từng mục. Trả về DUY NHẤT JSON:
+{"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
+Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Mục không có thì "". Không thêm chữ ngoài JSON.`;
+const promptC=ten=>`Tài liệu này là nội dung thủ tục hành chính “${ten}”. Chép NGUYÊN VĂN từng mục và trả về DUY NHẤT JSON:
+{"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
+(Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Mục không có thì "". Không thêm chữ ngoài JSON.`;
+async function aiFill(){
+  const st=$('#e_aist');st.innerHTML='';const bt=$('#e_ai');bt.disabled=true;
+  try{
+    const ten=$('#e_ten').value.trim();if(!ten)throw new AIErr('noten','Chưa có tên TTHC','Nhập tên thủ tục trước để AI biết cần lấy nội dung nào.');
+    const parts=await readFiles($('#e_file').files);st.innerHTML='<div class="ok">Đang đọc…</div>';
+    const r=await gem([...parts,{text:promptC(ten)}],m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
+    const o=mapAI(parseJSON(r.text,r.meta));let n=0;
+    document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{const v=o[t.dataset.f];if(v&&v.trim()){t.value=v;n++}});
+    st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`;
+  }catch(e){st.innerHTML=errHtml(e)}
+  bt.disabled=false;
+}
+
+/* ===== Import quyết định ===== */
+async function runAI(){
+  const stEl=$('#aistat'),go=$('#go');stEl.innerHTML='';go.disabled=true;R=null;
+  const say=m=>{const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">${esc(m)}</div>`};
+  try{
+    const parts=await readFiles($('#f_qd').files);
+    say('Bước 1/2: đọc danh mục TTHC mới / sửa đổi / bãi bỏ… (có thể mất 1–2 phút)');
+    const a=await gem([...parts,{text:PROMPT_A}],say);const res=parseJSON(a.text,a.meta);
+    if(!res||!Array.isArray(res.items)||!res.items.length)throw new AIErr('noitems','AI không tìm thấy TTHC nào trong file','Kiểm tra file có đúng là quyết định công bố TTHC, ảnh có rõ không.',a.meta+' • '+a.text.slice(0,300));
+    R={res,rows:buildRows(S,res),parts,busy:true};render();
+    await fetchContents();
+  }catch(e){const el=$('#aistat');if(el)el.innerHTML=errHtml(e);if(R)R.busy=false;if(R)render()}
+  const g=$('#go');if(g)g.disabled=false;
+}
+async function fetchContents(){
+  const todo=R.rows.filter(r=>(r.act==='moi'||r.act==='sua_doi')&&r.cap!=='trung_uong'&&r.val!=='skip');
+  let k=0;
+  for(const r of todo){k++;r.noiSt='run';r.noiErr=null;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đọc nội dung chi tiết ${k}/${todo.length}: ${esc(r.src.ten)}</div>`;render();await readOne(r)}
+  R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
+}
+async function readOne(r){
+  try{const j=await gem([...R.parts,{text:promptB(r.src.ten,r.cap)}]);r.nd=mapAI(parseJSON(j.text,j.meta));r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
+  catch(e){r.noiSt='err';r.noiErr=e}
+}
+async function retryNoi(i){const r=R.rows[i];r.noiSt='run';render();await readOne(r);render()}
+function optsFor(r){
+  const ids=new Set(r.cands.map(o=>o.x.id));
+  const pool=S.items.filter(x=>x.status!=='bb'&&x.cap===r.cap&&!ids.has(x.id));
+  const o=(v,t)=>`<option value="${v}" ${r.val===v?'selected':''}>${esc(t)}</option>`;
+  let h=r.need?o('','— chọn —'):'';
+  const verb=r.act==='bai_bo'?'Bãi bỏ':r.act==='sua_doi'?'Sửa đổi':'Coi là sửa đổi của';
+  if(r.act==='moi')h+=o('new','Thêm mới vào danh mục');
+  if(r.act==='sua_doi')h+=o('new','Không có trong danh mục → thêm như TTHC mới');
+  h+=r.cands.map(c=>o(c.x.id,`${verb}: ${c.x.ten} (${Math.round(c.s*100)}%)`)).join('');
+  if(pool.length)h+=`<optgroup label="Chọn TTHC khác">${pool.map(x=>o(x.id,`${verb}: ${x.ten}`)).join('')}</optgroup>`;
+  h+=o('skip',r.act==='moi'?'Bỏ qua mục này (không áp dụng)':'Không có trong danh mục của Công an tỉnh → bỏ qua');return h;
+}
+function setVal(i,v){R.rows[i].val=v;render()}
+function setNhom(i,v){R.rows[i].nhom=v}
+const ACT={moi:'THÊM MỚI',sua_doi:'SỬA ĐỔI, BỔ SUNG',bai_bo:'BÃI BỎ'};
+function vImp(){
+  let h=`<div class="box"><h3>1. Chọn quyết định của Bộ (PDF hoặc ảnh các trang)</h3><div class="row"><input type="file" id="f_qd" accept=".pdf,image/*" multiple><button class="b" id="go" onclick="runAI()">Đọc bằng AI</button></div><div id="aistat"></div>
+  <div class="mut">Hai bước: (1) đọc danh mục TTHC mới/sửa đổi/bãi bỏ; (2) đọc nội dung chi tiết từng TTHC mới/sửa đổi. Mục nào lỗi sẽ báo nguyên nhân và có nút “Đọc lại” riêng. Chưa có gì thay đổi cho đến khi bạn bấm “Áp dụng”.</div></div>`;
+  if(R){
+    const {res,rows}=R;const real=a=>res.items.filter(i=>i.hanh_dong===a).length;const t=res.tong||{};
+    const diff=(t.moi!=null&&(t.moi!==real('moi')||t.sua_doi!==real('sua_doi')||t.bai_bo!==real('bai_bo')));
+    const dup=S.qds.some(q=>q.so===res.so_qd);
+    const needN=rows.filter(r=>r.need&&r.val==='').length;
+    h+=`<div class="box"><h3>2. ${esc(qdText(res.so_qd,res.ngay))}</h3><div class="mut">${esc(res.ve_viec||'')}</div>
+    <div>AI đọc được: <b>${real('moi')}</b> mới, <b>${real('sua_doi')}</b> sửa đổi, <b>${real('bai_bo')}</b> bãi bỏ (quyết định ghi: ${t.moi??'?'} / ${t.sua_doi??'?'} / ${t.bai_bo??'?'}).</div>
+    ${diff?'<div class="warn">Số lượng AI đọc được KHÁC số ghi ở Điều 1. Hãy đọc lại hoặc đối chiếu từng mục trước khi áp dụng.</div>':'<div class="ok">Số lượng khớp với Điều 1 của quyết định.</div>'}
+    ${dup?'<div class="warn">Quyết định này đã được import trước đó. Áp dụng lần nữa sẽ ghi trùng lịch sử.</div>':''}</div>
+    <div class="box"><h3>3. Duyệt từng mục ${needN?`<span class="tag wait">${needN} mục cần bạn trả lời</span>`:''}</h3>`;
+    const order=[...rows].sort((a,b)=>(b.need&&b.val===''?1:0)-(a.need&&a.val===''?1:0));
+    h+=order.map(r=>{const it=r.src;const cls=r.val==='skip'?'skip':(r.need&&r.val===''?'need':'');
+      const wantNd=(r.act==='moi'||r.act==='sua_doi')&&r.cap!=='trung_uong'&&r.val!=='skip';
+      const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?`<div class="mut">✓ Đã đọc nội dung (${NDF.filter(f=>(r.nd[f[0]]||'').trim()).length}/11 mục)</div>`:r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
+      return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)} <span class="mut">(${r.cap==='trung_uong'?'cấp trung ương':r.cap==='tinh'?'cấp tỉnh':'cấp xã'}${it.ma_tthc?' • '+esc(it.ma_tthc):''}${it.co_quan?' • '+esc(it.co_quan):''})</span></h4>
+      ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
+      ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div><select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
+      ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this.value)">${[...new Set([...(S.nhom[r.cap]||[]),r.nhom])].filter(Boolean).map(g=>`<option ${g===r.nhom?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}${nd}</div>`}).join('');
+    h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
+  }
+  return h;
+}
+function applyR(){
+  const {res,rows}=R;localStorage.setItem('tthc_undo',JSON.stringify(S));
+  const so=qdText(res.so_qd,res.ngay);let nM=0,nS=0,nB=0;
+  const hist=(x,act)=>x.ls.push({qd:so,act});
+  rows.forEach(r=>{
+    if(r.val==='skip'||r.cap==='trung_uong'||r.val==='')return;const it=r.src;
+    if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;return}
+    if(r.val==='new'){
+      const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
+      const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:res.linh_vuc||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[]};
+      hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;return}
+    const x=S.items.find(i=>i.id===r.val);if(!x)return;
+    x.qd=so;if(it.ma_tthc)x.ma=it.ma_tthc;
+    if(r.nd&&!ndEmpty(r.nd)){x.noiDung=x.noiDung||{};NDF.forEach(([k])=>{if((r.nd[k]||'').trim())x.noiDung[k]=r.nd[k]})}
+    if(x.tt!=='moi')x.tt='sua';hist(x,'Sửa đổi, bổ sung');nS++;
+  });
+  if(!S.qds.some(q=>q.so===res.so_qd))S.qds.push({so:res.so_qd,ngay:res.ngay,veViec:res.ve_viec,linhVuc:res.linh_vuc});
+  const line=`Căn cứ ${qdText(res.so_qd,res.ngay)} của Bộ trưởng Bộ Công an ${(res.ve_viec||'').replace(/^V\/?v\s*/i,'về việc ').replace(/^Về việc/,'về việc')};`;
+  const ls=S.cfg.canCu.split('\n');if(!ls.some(l=>l.includes(res.so_qd))){const k=ls.findIndex(l=>/^Xét đề nghị/.test(l));k<0?ls.push(line):ls.splice(k,0,line);S.cfg.canCu=ls.join('\n')}
+  save();R=null;TAB='dm';FILTER='wait';render();alert(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận”: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`);
+}
+
+/* ===== Xuất văn bản (thể thức Nghị định 30/2020/NĐ-CP) ===== */
+function vXuat(){
+  const c=counts(S),gt=groupsOf(S,'tinh'),gx=groupsOf(S,'xa');
+  const live=S.items.filter(x=>x.status!=='bb');
+  const noqr=live.filter(x=>!x.ver).length,wait=live.filter(x=>isDirty(x)&&!ndEmpty(x.noiDung)).length;
+  return `<div class="box"><h3>Số liệu sẽ ghi vào Điều 1</h3><div>${c.hh} TTHC / 02 cấp • cấp tỉnh: ${gt.length} lĩnh vực / ${c.tinh.hh} TTHC • cấp xã: ${gx.length} lĩnh vực / ${c.xa.hh} TTHC</div>
+  ${noqr?`<div class="warn">${noqr} TTHC chưa phát hành mã QR (chưa có nội dung được chấp nhận) – ô QR trong danh mục sẽ ghi “chưa phát hành”.</div>`:''}${wait?`<div class="warn">${wait} TTHC có nội dung đang chờ chấp nhận – danh mục vẫn dùng mã QR của phiên bản đã chấp nhận gần nhất.</div>`:''}
+  ${baseUrl()?'':'<div class="err">Chưa có địa chỉ website công khai nên mã QR không trỏ được tới đâu. Vào Cài đặt nhập “Địa chỉ website”.</div>'}${db?'':'<div class="warn">Đang ở chế độ cục bộ: mã QR chỉ mở được trên máy này. Cấu hình Firebase (tab Cài đặt) để người dân quét được.</div>'}</div>
+  <div class="box"><h3>Quyết định công khai (mẫu QĐ của Công an tỉnh, thể thức NĐ 30/2020/NĐ-CP)</h3>
+  <div class="row"><label>Số hiệu</label><input value="${esc(S.cfg.soQD)}" placeholder="…/QĐ-CAT-TM" oninput="S.cfg.soQD=this.value;save()"><label>Ngày</label><input value="${esc(S.cfg.ngayQD)}" oninput="S.cfg.ngayQD=this.value;save()" style="min-width:260px"></div>
+  <div class="row"><label>Chức danh ký</label><input value="${esc(S.cfg.chucDanh)}" oninput="S.cfg.chucDanh=this.value;save()"><label>Người ký</label><input value="${esc(S.cfg.nguoiKy)}" oninput="S.cfg.nguoiKy=this.value;save()"></div>
+  <div class="mut">Các căn cứ (mỗi dòng một căn cứ; quyết định của Bộ đã import tự được thêm vào):</div><textarea rows="9" oninput="S.cfg.canCu=this.value;save()">${esc(S.cfg.canCu)}</textarea>
+  <div class="row" style="margin-top:8px"><button class="b" onclick="expQD()">Xuất Quyết định (Word)</button></div></div>
+  <div class="box"><h3>Danh mục kèm theo (6 cột: STT, Nhóm, Tên TTHC, Số quyết định, Lĩnh vực, Mã QR)</h3><div class="row"><button class="b" onclick="expDM()">Xuất Danh mục (Word, in khổ ngang)</button><button class="b alt" onclick="expXLS()">Xuất Danh mục (Excel)</button></div>
+  <div class="mut">Chỉ gồm TTHC hiện hành. Mã QR do hệ thống sinh, trỏ tới trang nội dung phiên bản đã chấp nhận của từng TTHC.</div></div>`;
+}
+const fnt='Times New Roman';
+function expQD(){
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle,Header,PageNumber}=docx;
+  const c=counts(S),gt=groupsOf(S,'tinh'),gx=groupsOf(S,'xa'),cf=S.cfg;const pad=n=>String(n).padStart(2,'0');
+  const C=AlignmentType.CENTER,J=AlignmentType.JUSTIFIED,L=AlignmentType.LEFT;
+  const run=(t,o={})=>new TextRun({text:t,font:fnt,size:o.s||28,bold:o.b,italics:o.i});
+  const P=(t,o={})=>new Paragraph({alignment:o.a||J,indent:o.ind?{firstLine:720}:(o.il!=null?{left:o.il,right:o.ir}:undefined),spacing:{before:o.before||0,after:o.after??120,line:o.line||300},keepNext:o.kn,border:o.line1?{bottom:{style:BorderStyle.SINGLE,size:6,space:1,color:'000000'}}:undefined,children:Array.isArray(t)?t:[run(t,o)]});
+  const nb={style:BorderStyle.NONE,size:0,color:'FFFFFF'};const NB={top:nb,bottom:nb,left:nb,right:nb};
+  const cell=(ch,w)=>new TableCell({width:{size:w,type:WidthType.DXA},borders:NB,children:ch});
+  const tb=(rows,cw)=>new Table({width:{size:cw[0]+cw[1],type:WidthType.DXA},columnWidths:cw,borders:{...NB,insideHorizontal:nb,insideVertical:nb},rows});
+  const head=tb([
+    new TableRow({children:[cell([P('BỘ CÔNG AN',{a:C,s:24,after:0,line:240}),P('CÔNG AN TỈNH TUYÊN QUANG',{a:C,s:24,b:1,after:0,line:240}),P('',{a:C,s:4,after:0,line:120,line1:1,il:900,ir:900})],4000),
+      cell([P('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{a:C,s:24,b:1,after:0,line:240}),P('Độc lập – Tự do – Hạnh phúc',{a:C,s:26,b:1,after:0,line:240,line1:1,il:700,ir:700})],5400)]}),
+    new TableRow({children:[cell([P('Số: '+(cf.soQD||'          /QĐ-CAT-TM'),{a:C,s:26,before:120,after:0,line:240})],4000),cell([P('Tuyên Quang, '+cf.ngayQD,{a:C,s:26,i:1,before:120,after:0,line:240})],5400)]})],[4000,5400]);
+  const dieu1=`Công khai kèm theo Quyết định này Danh mục Thủ tục hành chính thuộc thẩm quyền giải quyết, quản lý của Công an tỉnh Tuyên Quang với ${c.hh} thủ tục hành chính được thực hiện ở 02 cấp (cấp tỉnh, cấp xã). Trong đó: ${pad(gt.length)} lĩnh vực/${c.tinh.hh} thủ tục hành chính thực hiện tại cấp tỉnh; ${pad(gx.length)} lĩnh vực/${c.xa.hh} thủ tục hành chính thực hiện tại cấp xã (có biểu danh mục chi tiết kèm theo).`;
+  const D=(n,t,kn)=>P([run('Điều '+n+'. ',{b:1}),run(t)],{ind:1,kn});
+  const nn=['Như Điều 4 (để thực hiện);','Cục Pháp chế và CCHC, tư pháp BCA;','Ban Giám đốc CAT;','Văn phòng UBND tỉnh;','Sở Nội vụ;','Sở Tư pháp;','Sở Khoa học và Công nghệ;','Sở Văn hóa, Thể thao và Du lịch;','Lưu: VT, TM(Đ6).'];
+  const foot=tb([new TableRow({cantSplit:true,children:[cell([P('Nơi nhận:',{b:1,i:1,s:24,after:0,line:240,a:L,kn:1}),...nn.map(t=>P('- '+t,{s:22,after:0,line:240,a:L}))],3400+800),cell([P(cf.chucDanh,{a:C,b:1,after:0,kn:1}),P('',{after:1100,kn:1}),P(cf.nguoiKy,{a:C,b:1})],4871)]})],[4200,4871]);
+  const body=[head,P('',{after:200,line:240}),P('QUYẾT ĐỊNH',{a:C,b:1,after:0}),P('Công khai áp dụng Bộ thủ tục hành chính phục vụ người dân, tổ chức, doanh nghiệp thuộc thẩm quyền giải quyết, quản lý của Công an tỉnh Tuyên Quang',{a:C,b:1,after:0,il:1400,ir:1400}),P('',{a:C,s:4,after:200,line:100,line1:1,il:3300,ir:3300}),
+    P('GIÁM ĐỐC CÔNG AN TỈNH TUYÊN QUANG',{a:C,b:1}),
+    ...cf.canCu.split('\n').filter(s=>s.trim()).map(t=>P(t,{ind:1,i:1})),
+    P('QUYẾT ĐỊNH:',{a:C,b:1,kn:1}),D(1,dieu1),
+    D(2,'Giao Phòng Tham mưu Công an tỉnh có trách nhiệm chủ trì, tham mưu chặt chẽ với Sở Khoa học và Công nghệ, Sở Văn hóa, Thể thao và Du lịch trong việc xây dựng, cung cấp dịch vụ công trực tuyến theo quy định. Đồng thời thường xuyên hướng dẫn, phối hợp với các đơn vị chức năng trong Ngành Công an liên quan rà soát, cập nhật, công khai các quy định mới liên quan đến các thủ tục hành chính đã nêu tại Điều 1 Quyết định này trên Trang thông tin điện tử Công an tỉnh, Bộ phận tiếp nhận và trả kết quả tập trung Công an tỉnh và các địa điểm tiếp công dân.'),
+    D(3,'Quyết định này có hiệu lực thi hành kể từ ngày ký.'),
+    D(4,'Thủ trưởng các đơn vị cấp phòng, Công an các xã, phường và các cá nhân, tổ chức, cơ quan, doanh nghiệp có liên quan chịu trách nhiệm thi hành Quyết định này./.',1),foot];
+  const d=new Document({styles:{default:{document:{run:{font:fnt,size:28}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
+    headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},children:body}]});
+  docx.Packer.toBlob(d).then(b=>download(b,'Quyet_dinh_cong_khai_TTHC.docx'));
+}
+async function listForExport(){
+  const out=[];
+  for(const [cap,tit,pre] of [['tinh','CẤP TỈNH','I'],['xa','CẤP XÃ','II']]){
+    const gs=groupsOf(S,cap);const n=gs.reduce((a,g)=>a+g.items.length,0);let stt=0;
+    out.push({k:'cap',t:`${tit}: ${n} TTHC`});
+    for(let gi=0;gi<gs.length;gi++){const g=gs[gi];out.push({k:'nhom',m:`${pre}.${gi+1}`,t:`${g.ten}: ${String(g.items.length).padStart(2,'0')} TTHC`});
+      for(const x of g.items){stt++;out.push({k:'tt',stt,x,qr:x.ver?await qrUrl(pubUrl(x),300):''})}}
+  }
+  return out;
+}
+const dmTitle=()=>['DANH MỤC THỦ TỤC HÀNH CHÍNH PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP THUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH TUYÊN QUANG',`(Kèm theo Quyết định số ${S.cfg.soQD||'          /QĐ-CAT-TM'} ${S.cfg.ngayQD} của Giám đốc Công an tỉnh)`];
+async function expDM(){
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,ImageRun,PageOrientation,VerticalAlign,ShadingType,Header,PageNumber}=docx;
+  const rows=await listForExport();const W=[650,850,4600,2900,2400,1700];
+  const T=(t,o={})=>new Paragraph({alignment:o.c?AlignmentType.CENTER:AlignmentType.LEFT,spacing:{after:0},children:[new TextRun({text:String(t??''),font:fnt,size:o.s||24,bold:o.b})]});
+  const tc=(ch,i,o={})=>new TableCell({width:{size:o.span?W.slice(i,i+o.span).reduce((a,b)=>a+b):W[i],type:WidthType.DXA},columnSpan:o.span,verticalAlign:VerticalAlign.CENTER,shading:o.sh?{type:ShadingType.CLEAR,fill:o.sh}:undefined,children:ch});
+  const trs=[new TableRow({tableHeader:true,children:['STT','Nhóm','TÊN TTHC','SỐ QUYẾT ĐỊNH','LĨNH VỰC','MÃ QR'].map((h,i)=>tc([T(h,{b:1,c:1})],i,{sh:'E6EFEB'}))})];
+  rows.forEach(r=>{
+    if(r.k==='cap')trs.push(new TableRow({children:[tc([T('')],0),tc([T(r.t,{b:1})],1,{span:5,sh:'F2F2F2'})]}));
+    else if(r.k==='nhom')trs.push(new TableRow({children:[tc([T('')],0),tc([T(r.m,{b:1,c:1})],1),tc([T(r.t,{b:1})],2,{span:4})]}));
+    else trs.push(new TableRow({cantSplit:true,children:[tc([T(r.stt,{c:1})],0),tc([T('')],1),tc([T(r.x.ten)],2),tc([T(r.x.qd)],3),tc([T(r.x.linhVuc)],4),
+      tc([r.qr?new Paragraph({alignment:AlignmentType.CENTER,children:[new ImageRun({data:dataToBytes(r.qr),type:'png',transformation:{width:82,height:82}})]}):T('(chưa phát hành)',{c:1,s:18})],5)]}));
+  });
+  const d=new Document({styles:{default:{document:{run:{font:fnt,size:26}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
+    headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},
+    children:[...dmTitle().map((t,i)=>new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:80},children:[new TextRun({text:t,font:fnt,size:i?26:28,bold:!i,italics:!!i})]})),
+    new Paragraph({text:''}),new Table({width:{size:W.reduce((a,b)=>a+b),type:WidthType.DXA},columnWidths:W,rows:trs})]}]});
+  download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');
+}
+async function expXLS(){
+  const rows=await listForExport();const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('Danh mục');
+  ws.columns=[{width:7},{width:9},{width:60},{width:42},{width:34},{width:16}];
+  dmTitle().forEach((t,i)=>{const r=ws.addRow([t]);ws.mergeCells(r.number,1,r.number,6);r.getCell(1).alignment={horizontal:'center',wrapText:true};r.getCell(1).font={bold:!i,name:fnt,size:i?13:14};r.height=i?18:34});
+  const bd={top:{style:'thin'},bottom:{style:'thin'},left:{style:'thin'},right:{style:'thin'}};
+  const h=ws.addRow(['STT','Nhóm','TÊN TTHC','SỐ QUYẾT ĐỊNH','LĨNH VỰC','MÃ QR']);h.font={bold:true,name:fnt};h.alignment={horizontal:'center'};
+  h.eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE6EFEB'}};c.border=bd});
+  for(const r of rows){
+    if(r.k==='cap'){const x=ws.addRow(['',r.t]);ws.mergeCells(x.number,2,x.number,6);x.font={bold:true,name:fnt}}
+    else if(r.k==='nhom'){const x=ws.addRow(['',r.m,r.t]);ws.mergeCells(x.number,3,x.number,6);x.font={bold:true,name:fnt}}
+    else{const x=ws.addRow([r.stt,'',r.x.ten,r.x.qd,r.x.linhVuc,r.qr?'':'(chưa phát hành)']);x.height=64;x.font={name:fnt};x.alignment={vertical:'middle',wrapText:true};x.getCell(1).alignment={horizontal:'center',vertical:'middle'};
+      x.eachCell({includeEmpty:true},c=>c.border=bd);
+      if(r.qr){const id=wb.addImage({base64:r.qr,extension:'png'});ws.addImage(id,{tl:{col:5.1,row:x.number-1+0.08},ext:{width:78,height:78}})}}
+  }
+  download(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Danh_muc_TTHC.xlsx');
+}
+
+/* ===== Trang công khai cho người quét QR ===== */
+async function viewPublic(id,ver){
+  document.body.innerHTML=`<header><h1>Thủ tục hành chính – Công an tỉnh Tuyên Quang</h1><p>Thông tin công khai</p></header><main><div class="pubc box" id="pc">Đang tải…</div></main>`;
+  const pc=()=>document.getElementById('pc');
+  try{
+    let d=null,latest=ver;
+    if(db){const a=await db.collection('pub').doc(id+'__'+ver).get();d=a.exists?a.data():null;const l=await db.collection('pub').doc(id+'__latest').get();if(l.exists)latest=l.data().ver}
+    else{const l=JSON.parse(localStorage.getItem('tthc_v1')||'null');const x=l&&l.items.find(i=>i.id===id);const v=x&&(x.vers||[]).find(v=>v.ver===ver);if(v){d={ten:x.ten,cap:x.cap,nhom:x.nhom,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung};latest=x.ver}}
+    if(!d){pc().innerHTML='<b>Không tìm thấy nội dung.</b><div class="mut">Mã QR có thể đã hết hiệu lực hoặc chưa được phát hành.</div>';return}
+    const nd=d.noiDung||{};
+    pc().innerHTML=`<h2>${esc(d.ten)}</h2><div class="mut">${d.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(d.nhom)} • Phiên bản ${d.ver} (${esc(d.ngay)}) • ${esc(d.qd||'')}</div>
+    ${latest>d.ver?`<div class="warn">Đã có phiên bản mới hơn (v${latest}). <a href="#/xem/${esc(id)}/${latest}" onclick="setTimeout(()=>location.reload(),50)">Xem bản mới nhất</a></div>`:''}
+    ${NDF.map(([k,t])=>(nd[k]||'').trim()?`<div class="f"><b>${t}</b><div>${esc(nd[k])}</div></div>`:'').join('')||'<div class="mut">Chưa có nội dung.</div>'}`;
+  }catch(e){pc().innerHTML=`<div class="err">Không tải được nội dung: ${esc(e.code||e.message)}</div>`}
+}
+
+/* ===== Cài đặt, Firebase ===== */
+const RULES=`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Bản công khai cho người quét QR: ai cũng đọc được, chỉ người đăng nhập mới ghi
+    match /pub/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    // Toàn bộ dữ liệu còn lại: chỉ người đã đăng nhập
+    match /{col}/{doc} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}`;
+function vFbBox(){
+  const c=fbCfg();
+  return `<div class="mut">Trạng thái: ${db?'<b>đã kết nối</b> ('+esc(c.projectId||'')+')':c?'đã lưu cấu hình, tải lại trang để kết nối':'chưa cấu hình'}</div>
+  <label class="mut" style="display:block;margin-top:6px">Dán đoạn firebaseConfig (cả khối <code>{ apiKey: …, projectId: … }</code>)</label>
+  <textarea id="fbc" rows="6" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." };'></textarea>
+  <div class="row" style="margin-top:6px"><button class="b" onclick="saveFb()">Lưu cấu hình &amp; tải lại</button>${c?'<button class="b alt" onclick="testFb()">Kiểm tra kết nối</button><button class="b alt" onclick="clearFb()">Xóa cấu hình</button>':''}</div><div id="fbst"></div>`;
+}
+function parseFb(t){const o={};['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'].forEach(k=>{const m=t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]});return o}
+function saveFb(){const o=parseFb($('#fbc').value);if(!o.apiKey||!o.projectId){$('#fbst').innerHTML='<div class="err">Không đọc được apiKey/projectId. Hãy dán nguyên khối firebaseConfig lấy từ Firebase.</div>';return}localStorage.setItem('fb_config',JSON.stringify(o));location.reload()}
+function clearFb(){if(confirm('Xóa cấu hình Firebase khỏi trình duyệt này?')){localStorage.removeItem('fb_config');location.reload()}}
+async function testFb(){
+  const st=$('#fbst');if(!db){st.innerHTML='<div class="err">Chưa kết nối. Tải lại trang sau khi lưu cấu hình.</div>';return}
+  try{await db.collection('pub').doc('__ping').get();st.innerHTML='<div class="ok">Kết nối Firestore tốt, quy tắc đọc công khai hoạt động.</div>'}
+  catch(e){st.innerHTML=`<div class="err">${e.code==='permission-denied'?'Firestore từ chối: chưa dán/publish quy tắc ở bước 6.':esc(e.code||e.message)}</div>`}
+}
+async function dlEmbedded(){
+  const c=fbCfg();if(!c){alert('Chưa có cấu hình Firebase');return}
+  try{
+    const src=await (await fetch(location.href.split('#')[0])).text();
+    const re=new RegExp('/\\*FB'+'CFG\\*/[\\s\\S]*?/\\*EN'+'D\\*/');
+    if(!re.test(src))throw new Error('không tìm thấy vị trí cấu hình');
+    download(new Blob([src.replace(re,()=>'/*FB'+'CFG*/'+JSON.stringify(c)+'/*EN'+'D*/')],{type:'text/html'}),'index.html');
+  }catch(e){const line='const FB_CONFIG = /*FB'+'CFG*/'+JSON.stringify(c)+'/*EN'+'D*/;';$('#fbst').innerHTML=`<div class="warn">Không tự tạo được file (${esc(e.message)}; thường do mở file trực tiếp từ ổ đĩa). Hãy mở index.html bằng trình soạn thảo, thay dòng bắt đầu bằng <code>const FB_CONFIG</code> bằng dòng sau:<pre class="code">${esc(line)}</pre></div>`}
+}
+function vCd(){
+  return `<div class="box"><h3>Gemini (đọc quyết định)</h3><div class="row"><input type="password" id="gk" placeholder="Gemini API key" value="${esc(localStorage.getItem('gemini_key')||'')}" style="min-width:300px"><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="localStorage.setItem('gemini_key',$('#gk').value.trim());localStorage.setItem('gemini_model',$('#gm').value.trim());alert('Đã lưu')">Lưu</button></div><div class="mut">Key và tên model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
+  <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render()">Lưu</button></div>
+  <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
+  <div class="box"><h3>Firebase: đồng bộ, đăng nhập, trang xem công khai</h3>
+  <ol class="guide">
+   <li>Vào <b>console.firebase.google.com</b> → <b>Add project</b> (đặt tên tùy ý, tắt Google Analytics cũng được).</li>
+   <li><b>Build → Firestore Database → Create database</b> → chọn vị trí gần nhất → chế độ <i>Production</i>.</li>
+   <li><b>Build → Authentication → Get started → Sign-in method</b> → bật <b>Email/Password</b>. Sau đó vào <b>Settings → User actions</b>, <b>bỏ chọn “Enable create (sign-up)”</b> để người lạ không tự đăng ký.</li>
+   <li><b>Authentication → Users → Add user</b>: email nhập <code>tên-đăng-nhập@tthc.local</code> (ví dụ <code>canbo1@tthc.local</code>) và mật khẩu. Khi đăng nhập trong app chỉ cần gõ <code>canbo1</code>.</li>
+   <li><b>Project settings (biểu tượng bánh răng) → General → Your apps → biểu tượng &lt;/&gt; (Web)</b> → đăng ký app → copy khối <code>firebaseConfig</code> → dán vào ô bên dưới, bấm “Lưu cấu hình”.</li>
+   <li><b>Firestore Database → Rules</b> → xóa nội dung cũ, dán quy tắc dưới đây → <b>Publish</b>.</li>
+   <li><b>Authentication → Settings → Authorized domains</b> → thêm tên miền website (ví dụ <code>tên.github.io</code>).</li>
+   <li>Bấm “Tạo file index.html đã nhúng cấu hình”, đưa file đó lên GitHub Pages. Người quét QR dùng file này nên bắt buộc phải có cấu hình trong file.</li>
+  </ol>
+  <b>Quy tắc Firestore (bước 6)</b> <button class="b sm alt" onclick="navigator.clipboard.writeText(RULES).then(()=>alert('Đã sao chép'))">Sao chép</button><pre class="code">${esc(RULES)}</pre>
+  ${vFbBox()}
+  <div class="row" style="margin-top:8px"><button class="b alt" onclick="dlEmbedded()">Tạo file index.html đã nhúng cấu hình</button></div>
+  <div class="mut">Lần đầu đăng nhập khi Firebase còn trống, app tự đưa danh mục gốc 159 TTHC lên Firestore.</div></div>
+  <div class="box"><h3>Dữ liệu</h3><div class="row"><button class="b alt" onclick="download(new Blob([JSON.stringify(S)],{type:'application/json'}),'tthc_backup.json')">Sao lưu (JSON)</button>
+  <label class="b alt" style="cursor:pointer">Khôi phục từ file<input type="file" accept=".json" style="display:none" onchange="restoreFile(this.files[0])"></label>
+  <button class="b alt" onclick="undo()">Hoàn tác lần áp dụng gần nhất</button><button class="b red" onclick="resetAll()">Về dữ liệu gốc (Excel tháng 9/2026)</button></div></div>`;
+}
+function restoreFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render()}catch(e){alert('File không hợp lệ')}};r.readAsText(f)}
+function undo(){const u=localStorage.getItem('tthc_undo');if(!u){alert('Không có bản để hoàn tác');return}if(confirm('Hoàn tác lần áp dụng gần nhất?')){S=JSON.parse(u);localStorage.removeItem('tthc_undo');save();render()}}
+async function resetAll(){
+  if(!confirm('Xóa mọi thay đổi và nội dung đã nhập, quay về danh mục gốc 159 TTHC?'))return;
+  S=seed();
+  if(db){try{const its=await db.collection('items').get();const keep=new Set(S.items.map(x=>x.id));const b=db.batch();its.docs.forEach(d=>{if(!keep.has(d.id))b.delete(d.ref)});await b.commit()}catch(e){console.error(e)}sent.clear()}
+  await save();render();
+}
+
+/* ===== Khởi động ===== */
+async function boot(){
+  const route=location.hash.match(/^#\/xem\/([^/]+)\/(\d+)/);
+  const cfg=fbCfg();
+  if(cfg&&window.firebase){try{firebase.initializeApp(cfg);db=firebase.firestore();auth=firebase.auth()}catch(e){console.error(e);db=null}}
+  if(route)return viewPublic(route[1],+route[2]);
+  if(!db){const l=localStorage.getItem('tthc_v1');S=l?JSON.parse(l):seed();S.items.forEach(x=>{x.noiDung=x.noiDung||{};x.vers=x.vers||[];x.ver=x.ver||0});S.cfg.baseUrl=S.cfg.baseUrl||'';render();return}
+  S=seed();
+  auth.onAuthStateChanged(async u=>{USER=u;if(!u){renderLogin();return}
+    $('#app').innerHTML='<div class="box">Đang tải dữ liệu…</div>';
+    try{await loadCloud()}catch(e){$('#app').innerHTML=`<div class="err">Không tải được dữ liệu: ${esc(e.code||e.message)}${e.code==='permission-denied'?'<br>Chưa dán/publish quy tắc Firestore (Cài đặt, bước 6).':''}</div><button class="b alt" onclick="auth.signOut()">Đăng xuất</button>`;return}
+    render()});
+}
+boot();
+</script>
+</body>
+</html>
