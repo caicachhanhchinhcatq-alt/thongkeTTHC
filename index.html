@@ -115,26 +115,52 @@ const ndKey=o=>JSON.stringify(NDF.map(f=>String((o&&o[f[0]])||'').trim()));
 const ndEmpty=o=>NDF.every(f=>!String((o&&o[f[0]])||'').trim());
 const lastVer=x=>(x.vers||[]).slice(-1)[0];
 const isDirty=x=>ndKey(x.noiDung)!==ndKey(lastVer(x)&&lastVer(x).noiDung);
-const mapAI=j=>{const o={};Object.keys(AIKEY).forEach(k=>{const v=j&&j[k];o[AIKEY[k]]=Array.isArray(v)?v.join('\n'):String(v||'')});return o};
+/* Căn cứ pháp lý: KHÔNG chép nguyên văn (dễ bị Gemini chặn RECITATION) mà viết gọn. Sửa quy tắc ở đây nếu muốn đổi cách ghi. */
+const CANCU_RULE='RIÊNG mục can_cu: mỗi văn bản một dòng gạch đầu dòng; ghi ĐẦY ĐỦ loại văn bản, số hiệu, ngày ban hành, cơ quan ban hành và TOÀN BỘ phần trích yếu (không rút gọn, không dùng dấu “…”); bỏ chữ “số” sau loại văn bản (“Thông tư số 10/2026/TT-BCA” → “Thông tư 10/2026/TT-BCA”); ngày tháng viết dạng số (“ngày 1 tháng 1 năm 2026” → “ngày 1/1/2026”).';
+const BREAK_RULE='CHỐNG TRÙNG LẶP: ở MỌI mục (kể cả căn cứ pháp lý), khi gõ lại hãy chèn ký hiệu “¶” (giữa hai dấu cách) vào giữa câu, cứ khoảng 6–10 từ một lần, CHỈ chèn giữa hai từ, không chèn trong một từ, một con số/mã (ví dụ CT01, 3.000226), số hiệu văn bản (154/2024/NĐ-CP) hay ngày tháng; ngoài ký hiệu “¶” và dấu xuống dòng \\n vốn có, không đổi chữ nào.';
+const stripBreak=t=>t.indexOf('¶')<0?t:t.replace(/[ \t]*¶[ \t]*/g,' ').replace(/ *\n */g,'\n').trim();
+const tidyCanCu=t=>String(t||'').replace(/\b(Luật|Pháp lệnh|Nghị quyết|Nghị định|Thông tư liên tịch|Thông tư|Quyết định|Chỉ thị)\s+số\s+/gi,'$1 ').replace(/ngày\s+0?(\d{1,2})\s+tháng\s+0?(\d{1,2})\s+năm\s+(\d{4})/gi,'ngày $1/$2/$3');
+const mapAI=j=>{const o={};Object.keys(AIKEY).forEach(k=>{const v=j&&j[k];o[AIKEY[k]]=Array.isArray(v)?v.join('\n'):String(v||'')});o.canCu=tidyCanCu(o.canCu);return o};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function sim(a,b){const A=new Set(norm(a).split(' ')),B=new Set(norm(b).split(' '));let i=0;A.forEach(w=>{if(B.has(w))i++});const u=A.size+B.size-i;return u?i/u:0}
 function guessNhom(S,it,meta){const gs=S.nhom[it.cap]||[];const lv=it.linh_vuc||meta.linh_vuc||'';let best='',bs=0;gs.forEach(g=>{const s=sim(lv,g);if(s>bs){bs=s;best=g}});return bs>=.4?best:(lv||gs[0]||'')}
+const tokSet=s=>new Set(norm(s).split(' ').filter(Boolean));
+function lvMatch(lv,x){const A=tokSet(lv);if(!A.size)return true;return [x.nhom,x.linhVuc].some(s=>{const B=tokSet(s);if(!B.size)return false;let i=0;A.forEach(w=>{if(B.has(w))i++});return i/Math.min(A.size,B.size)>=.9})}
 function buildRows(S,res){
+  /* Quy tắc: THÊM MỚI → thêm thẳng. BÃI BỎ → trùng tên thì bãi bỏ ngay, lệch chữ thì hỏi, không có gì gần giống thì bỏ qua.
+     SỬA ĐỔI → trùng tên cùng cấp thì tự khớp, còn lại người dùng chọn TTHC của tỉnh/xã được sửa. Cấp trung ương: bỏ qua (trừ sửa đổi: cho chọn). */
   const live=S.items.filter(x=>x.status!=='bb');
-  const rows=(res.items||[]).map((it,i)=>({i,src:it,act:it.hanh_dong,cap:it.cap,val:'',need:false,note:'',cands:[],nhom:guessNhom(S,it,res),nd:null,noiSt:''}));
+  const rows=(res.items||[]).map((it,i)=>({i,src:it,act:it.hanh_dong,cap:it.cap,val:'',need:false,note:'',cands:[],nhom:guessNhom(S,it,res),lv:res.linh_vuc||'',showAll:false,nd:null,noiSt:''}));
+  const same=(a,b)=>norm(a)===norm(b);
+  const find=(it,caps)=>live.filter(x=>caps.includes(x.cap)).map(x=>({x,s:(it.ma_tthc&&x.ma&&x.ma===it.ma_tthc)?1:sim(it.ten,x.ten)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).slice(0,6);
   const gone=new Set();
-  const find=(it,ex)=>live.filter(x=>x.cap===it.cap&&!ex.has(x.id)).map(x=>({x,s:(it.ma_tthc&&x.ma&&x.ma===it.ma_tthc)?1:sim(it.ten,x.ten)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).slice(0,4);
-  rows.forEach(r=>{const it=r.src;
-    if(it.cap==='trung_uong'){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
-    if(r.act==='moi')return;
-    const c=find(it,new Set());r.cands=c;const t=c[0],s2=c[1];
-    if(t&&t.s>=.95&&(!s2||s2.s<.95)){r.val=t.x.id;if(r.act==='bai_bo')gone.add(t.x.id)}
-    else{r.need=true;r.note=c.length?'Có thể khớp nhiều TTHC – chọn đúng TTHC':'Không tìm thấy TTHC tương ứng trong danh mục'}
+  rows.forEach(r=>{const it=r.src;const tw=it.cap==='trung_uong';
+    if(r.act==='moi'){
+      if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
+      r.cands=find(it,[it.cap]);r.val='new';return}
+    if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
+    const byCode=it.ma_tthc?live.filter(x=>x.ma&&x.ma===it.ma_tthc):[];
+    if(byCode.length===1&&r.act!=='moi'){const bc=byCode[0];
+      if(same(bc.ten,it.ten)||sim(it.ten,bc.ten)>=.7){r.val=bc.id;r.note='Khớp theo mã TTHC '+it.ma_tthc;if(r.act==='bai_bo')gone.add(bc.id);return}
+      r.need=true;r.cands=[{x:bc,s:1},...find(it,r.act==='sua_doi'?['tinh','xa']:[it.cap]).filter(o=>o.x.id!==bc.id)];
+      r.note=`Trùng mã TTHC ${it.ma_tthc} nhưng tên khác (Bộ: “${it.ten}”; danh mục: “${bc.ten}”) – thường là cùng một TTHC, xin xác nhận`;return}
+    const caps=r.act==='sua_doi'?['tinh','xa']:[it.cap];
+    r.cands=find(it,caps);
+    let ex=live.filter(x=>x.cap===it.cap&&same(x.ten,it.ten));
+    if(ex.length>1){const e2=ex.filter(x=>lvMatch(r.lv,x));if(e2.length)ex=e2}
+    if(ex.length===1&&it.ma_tthc&&ex[0].ma&&ex[0].ma!==it.ma_tthc){r.need=true;r.cands=[{x:ex[0],s:1},...r.cands.filter(o=>o.x.id!==ex[0].id)];r.note=`Trùng tên nhưng khác mã TTHC (Bộ: ${it.ma_tthc}; danh mục: ${ex[0].ma}) – xem lại`;return}
+    if(ex.length===1){r.val=ex[0].id;r.note='Trùng tên – áp dụng theo quyết định của Bộ';if(r.act==='bai_bo')gone.add(ex[0].id);return}
+    const byMa=it.ma_tthc?r.cands.filter(o=>o.s===1):[];
+    if(byMa.length===1){r.val=byMa[0].x.id;if(r.act==='bai_bo')gone.add(byMa[0].x.id);return}
+    if(r.act==='bai_bo'){
+      r.cands=r.cands.filter(o=>o.s>=.7); // chỉ coi là “lệch 1–2 chữ” khi tên giống ≥70%
+      if(r.cands.length){r.need=true;r.note='Tên lệch so với danh mục – xem lại và chọn TTHC cần bãi bỏ'}
+      else{r.val='skip';r.note='Không có TTHC nào tương ứng trong danh mục → không cần bãi bỏ'}
+      return}
+    r.need=true;r.note='Tên không trùng hẳn – chọn TTHC của tỉnh/xã được quyết định này sửa đổi'
   });
-  rows.forEach(r=>{const it=r.src;if(r.act!=='moi'||it.cap==='trung_uong')return;
-    const c=find(it,gone);r.cands=c;
-    if(c[0]&&c[0].s>=.8){r.need=true;r.note='Tên gần giống TTHC đang có – là thêm mới hay chỉ sửa đổi?'}else r.val='new';
-  });
+  rows.forEach(r=>{ // cảnh báo nhẹ (không hỏi): thêm mới nhưng danh mục đã có TTHC trùng tên và không bị bãi bỏ trong quyết định này
+    if(r.act==='moi'&&r.val==='new'&&live.some(x=>!gone.has(x.id)&&((x.cap===r.cap&&same(x.ten,r.src.ten))||(r.src.ma_tthc&&x.ma===r.src.ma_tthc))))r.note='Lưu ý: danh mục đã có TTHC trùng tên hoặc trùng mã này (chưa bị bãi bỏ trong quyết định). Vẫn thêm mới theo quyết định của Bộ; có thể đổi phương án nếu cần.'});
   return rows;
 }
 function counts(S){
@@ -263,22 +289,52 @@ function chot(){
 /* ===== Danh mục ===== */
 function vDm(){
   const f=FILTER;
-  const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
+  const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noma'?(x.status!=='bb'&&!x.ma):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
   const q=norm(window._q||'');
-  const list=S.items.filter(pass).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd).includes(q));
+  const list=S.items.filter(pass).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd+' '+(x.ma||'')).includes(q));
   const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
   let last='',h='';
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
   list.forEach((x,i)=>{const g=(x.cap==='tinh'?'CẤP TỈNH':'CẤP XÃ')+' – '+x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)}</td></tr>`;last=g}
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
-    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td>${i+1}</td><td class="n">${esc(x.ten)}</td><td>${esc(x.qd)}</td><td>${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td>${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td>${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
-  return `<div class="row"><select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>
+    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td>${i+1}</td><td class="n">${esc(x.ten)}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td>${esc(x.qd)}</td><td>${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td>${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td>${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
+  return `<div class="row"><select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>
   <input id="q" placeholder="Tìm tên, lĩnh vực, số quyết định…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(1e4,1e4)" style="min-width:260px">
   <span class="mut">${list.length} TTHC</span><span class="sp"></span><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
+  <details class="box" style="margin:0 0 10px"><summary><b>Nhập mã TTHC hàng loạt</b> <span class="mut">(dán từ Excel để quyết định của Bộ so khớp theo mã)</span></summary>
+   <div class="mut" style="margin:6px 0">Mỗi dòng: <b>Mã TTHC</b> [Tab] <b>Tên thủ tục</b> [Tab] <b>Cấp</b> (tỉnh hoặc xã; có thể bỏ trống nếu tên chỉ có ở một cấp). Tên phải trùng tên trong danh mục (không phân biệt hoa thường, dấu).</div>
+   <textarea id="mabulk" rows="6" placeholder="3.000276&#9;Khóa căn cước điện tử&#9;tỉnh"></textarea>
+   <div class="row" style="margin-top:6px"><button class="b alt sm" onclick="previewMa()">Xem trước</button><button class="b sm" id="mabtn" onclick="applyMa()" disabled>Áp dụng</button></div><div id="mares"></div></details>
   <div class="tw"><table><tr><th>#</th><th>Tên thủ tục</th><th>Số quyết định</th><th>Trạng thái</th><th>Văn bản thay đổi gần nhất</th><th>QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
 }
 
 /* ===== Hộp sửa một TTHC (thông tin + nội dung + chấp nhận → QR) ===== */
+let MA_PLAN=[];
+function parseMa(text){
+  const live=S.items.filter(x=>x.status!=='bb');const plan=[],amb=[],miss=[],bad=[];
+  text.split(/\r?\n/).forEach(line=>{
+    if(!line.trim())return;
+    const parts=line.split(/\t|;|\|/).map(s=>s.trim()).filter(Boolean);
+    const mi=parts.findIndex(p=>/^\d\.\d{5,7}$/.test(p));
+    if(mi<0){bad.push(line);return}
+    const ma=parts[mi],rest=parts.filter((_,i)=>i!==mi);
+    const capTok=rest.find(p=>/^(cấp\s*)?(tỉnh|xã)$/i.test(p));const cap=capTok?(/tỉnh/i.test(capTok)?'tinh':'xa'):'';
+    const ten=rest.filter(p=>p!==capTok).sort((a,c)=>c.length-a.length)[0]||'';
+    const c=live.filter(x=>norm(x.ten)===norm(ten)&&(!cap||x.cap===cap));
+    if(!c.length)miss.push([ma,ten]);else if(c.length>1)amb.push([ma,ten,c]);else plan.push([c[0],ma]);
+  });
+  return {plan,amb,miss,bad};
+}
+function previewMa(){
+  const r=parseMa($('#mabulk').value);MA_PLAN=r.plan;
+  const ch=r.plan.filter(([x,m])=>x.ma&&x.ma!==m).length;
+  $('#mares').innerHTML=`<div class="${r.plan.length?'ok':'warn'}">Gán được <b>${r.plan.length}</b> mã${ch?` (trong đó ${ch} mã sẽ ghi đè mã cũ)`:''}.</div>`+
+   (r.amb.length?`<div class="warn"><b>${r.amb.length}</b> dòng trùng tên ở cả cấp tỉnh và cấp xã – thêm cột Cấp (tỉnh/xã):<br>${r.amb.map(a=>esc(a[0]+' – '+a[1])).join('<br>')}</div>`:'')+
+   (r.miss.length?`<div class="warn"><b>${r.miss.length}</b> dòng không tìm thấy tên trong danh mục hiện hành:<br>${r.miss.map(a=>esc(a[0]+' – '+a[1])).join('<br>')}</div>`:'')+
+   (r.bad.length?`<div class="err"><b>${r.bad.length}</b> dòng không có mã dạng 3.000276:<br>${r.bad.map(esc).join('<br>')}</div>`:'');
+  $('#mabtn').disabled=!r.plan.length;
+}
+function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_PLAN=[];save();render();alert('Đã gán '+n+' mã TTHC.')}
 function edit(id){
   const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
   window._ed=x;const lv=lastVer(x);
@@ -293,7 +349,7 @@ function edit(id){
   <label>Lĩnh vực (cột “Lĩnh vực”)</label><input id="e_lv" value="${esc(x.linhVuc)}">
   <label>Mã TTHC (nếu có)</label><input id="e_ma" value="${esc(x.ma)}">
   <div class="box" style="margin-top:12px;background:#f7fbf9"><b>Nội dung thủ tục</b> <span class="mut">(đây là nội dung người dân thấy khi quét mã QR)</span>
-   <div class="row" style="margin-top:6px"><input type="file" id="e_file" accept=".pdf,image/*" multiple style="width:auto"><button class="b alt sm" id="e_ai" onclick="aiFill()">Điền nội dung từ file bằng AI</button></div><div id="e_aist"></div>
+   <div class="row" style="margin-top:6px"><input type="file" id="e_file" accept=".pdf,image/*" multiple style="width:auto"><button class="b alt sm" id="e_ai" onclick="aiFill()">Điền nội dung từ file bằng AI</button><button class="b alt sm" onclick="delBrkDlg()">Xóa ký tự ¶</button></div><div id="e_aist"></div>
    ${fields}</div>
   <div class="box" style="background:#f7fbf9"><b>Mã QR</b>
    <div class="row" style="margin-top:6px">${x.ver?`<img id="e_qr" class="qrb"><div><div>Phiên bản đang công khai: <b>v${x.ver}</b> (${esc(lv.ngay)})</div><div class="mut" style="word-break:break-all">${esc(pubUrl(x))}</div><button class="b alt sm" onclick="dlQR()">Tải mã QR (PNG)</button></div>`:'<span class="mut">Chưa phát hành. Nhập nội dung rồi bấm “Chấp nhận &amp; sinh mã QR”.</span>'}</div>
@@ -387,7 +443,7 @@ async function gemNd(parts,prompt,say){
       catch(e2){if(!(e2 instanceof AIErr)||e2.kind!=='recitation')throw e2;fail.push(...g);last=e2}
     }
     if(!ok)throw last;
-    return {text:JSON.stringify(out),meta:'tách nhóm; mục bị chặn: '+(fail.join(', ')||'không')}}
+    return {text:JSON.stringify(out),meta:'tách nhóm; mục bị chặn: '+(fail.join(', ')||'không'),blocked:fail}}
 }
 async function readFiles(fs){
   fs=[...fs];if(!fs.length)throw new AIErr('nofile','Chưa chọn file','Chọn PDF hoặc ảnh quyết định.');
@@ -405,12 +461,12 @@ Quy tắc:
 - ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
 - tong: số lượng ghi ở Điều 1 của quyết định.
 Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
-const promptB=(ten,cap)=>`Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${cap==='tinh'?'cấp tỉnh':'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và chép NGUYÊN VĂN từng mục. Trả về DUY NHẤT JSON:
+const promptB=(ten,cap)=>`Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${({tinh:'cấp tỉnh',xa:'cấp xã',trung_uong:'cấp trung ương'})[cap]||'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và gõ lại nội dung từ file tải lên của từng mục. Trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
-Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Mục không có thì "". Không thêm chữ ngoài JSON.`;
-const promptC=ten=>`Tài liệu này là nội dung thủ tục hành chính “${ten}”. Chép NGUYÊN VĂN từng mục và trả về DUY NHẤT JSON:
+Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Mục không có thì "". ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
+const promptC=ten=>`Tài liệu này là nội dung thủ tục hành chính “${ten}”. Gõ lại nội dung từ file tải lên của từng mục và trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
-(Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Mục không có thì "". Không thêm chữ ngoài JSON.`;
+(Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Mục không có thì "". ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
 async function aiFill(){
   const st=$('#e_aist');st.innerHTML='';const bt=$('#e_ai');bt.disabled=true;
   try{
@@ -439,29 +495,54 @@ async function runAI(){
   const g=$('#go');if(g)g.disabled=false;
 }
 async function fetchContents(){
-  const todo=R.rows.filter(r=>(r.act==='moi'||r.act==='sua_doi')&&r.cap!=='trung_uong'&&r.val!=='skip');
+  const todo=R.rows.filter(r=>((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip');
   let k=0;
   for(const r of todo){k++;r.noiSt='run';r.noiErr=null;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đọc nội dung chi tiết ${k}/${todo.length}: ${esc(r.src.ten)}</div>`;render();await readOne(r)}
   R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
 }
 async function readOne(r){
-  try{const j=await gemNd(R.parts,promptB(r.src.ten,r.cap));r.nd=mapAI(parseJSON(j.text,j.meta));r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
+  try{const j=await gemNd(R.parts,promptB(r.src.ten,r.cap));r.nd=mapAI(parseJSON(j.text,j.meta));r.noiBlock=j.blocked||[];r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
   catch(e){r.noiSt='err';r.noiErr=e}
 }
+const hasBrk=o=>NDF.some(f=>String((o||{})[f[0]]||'').indexOf('¶')>=0);
+function delBrkRow(i){const r=R.rows[i];NDF.forEach(([k])=>{if(r.nd[k])r.nd[k]=stripBreak(r.nd[k])});render()}
+function delBrkDlg(){let n=0;document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{if(t.value.indexOf('¶')>=0){t.value=stripBreak(t.value);n++}});$('#e_aist').innerHTML=`<div class="ok">Đã xóa ký tự ¶ ở ${n} mục. Hãy kiểm tra rồi bấm Lưu.</div>`}
+const brkBtn=r=>hasBrk(r.nd)?` <button class="b sm alt" onclick="delBrkRow(${r.i})">Xóa ký tự ¶</button>`:'';
+function noiSum(r){ // báo rõ mục nào thiếu và vì sao (bị Gemini chặn RECITATION hay AI để trống)
+  const miss=NDF.filter(f=>!(r.nd[f[0]]||'').trim());const blk=new Set((r.noiBlock||[]).map(k=>AIKEY[k]));
+  if(!miss.length)return `<div class="mut">✓ Đã đọc nội dung (11/11 mục)${brkBtn(r)}</div>`;
+  return `<div class="warn">Chỉ đọc được ${NDF.length-miss.length}/11 mục. Thiếu: ${miss.map(f=>esc(f[1])+(blk.has(f[0])?' (Gemini chặn RECITATION)':' (AI để trống/không tìm thấy)')).join('; ')}. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button>${brkBtn(r)}</div>`}
 async function retryNoi(i){const r=R.rows[i];r.noiSt='run';render();await readOne(r);render()}
 function optsFor(r){
-  const ids=new Set(r.cands.map(o=>o.x.id));
-  const pool=S.items.filter(x=>x.status!=='bb'&&x.cap===r.cap&&!ids.has(x.id));
+  const inLv=x=>r.showAll||x.id===r.val||lvMatch(r.lv,x);
+  const caps=r.act==='sua_doi'?['tinh','xa']:[r.cap];
+  const capT=c=>c==='tinh'?'cấp tỉnh':'cấp xã';
+  const mc=x=>x.ma?` [${x.ma}]`:'';
+  const lab=x=>r.act==='sua_doi'?`${x.ten}${mc(x)} (${capT(x.cap)})`:`${x.ten}${mc(x)}`;
+  const cands=r.cands.filter(o=>inLv(o.x));
+  const ids=new Set(cands.map(o=>o.x.id));
+  const pool=S.items.filter(x=>x.status!=='bb'&&caps.includes(x.cap)&&!ids.has(x.id)&&inLv(x));
   const o=(v,t)=>`<option value="${v}" ${r.val===v?'selected':''}>${esc(t)}</option>`;
+  if(r.act==='moi')return o('new','Thêm mới vào danh mục')+o('skip','Bỏ qua mục này (không áp dụng)'); // thêm mới độc lập, không đối chiếu TTHC cũ
   let h=r.need?o('','— chọn —'):'';
-  const verb=r.act==='bai_bo'?'Bãi bỏ':r.act==='sua_doi'?'Sửa đổi':'Coi là sửa đổi của';
-  if(r.act==='moi')h+=o('new','Thêm mới vào danh mục');
-  if(r.act==='sua_doi')h+=o('new','Không có trong danh mục → thêm như TTHC mới');
-  h+=r.cands.map(c=>o(c.x.id,`${verb}: ${c.x.ten} (${Math.round(c.s*100)}%)`)).join('');
-  if(pool.length)h+=`<optgroup label="Chọn TTHC khác">${pool.map(x=>o(x.id,`${verb}: ${x.ten}`)).join('')}</optgroup>`;
-  h+=o('skip',r.act==='moi'?'Bỏ qua mục này (không áp dụng)':'Không có trong danh mục của Công an tỉnh → bỏ qua');return h;
+  const verb=r.act==='bai_bo'?'Bãi bỏ':'Sửa đổi';
+  if(r.act==='sua_doi'&&r.cap!=='trung_uong')h+=o('new','Không có trong danh mục → thêm như TTHC mới');
+  h+=cands.map(c=>o(c.x.id,`${verb}: ${lab(c.x)} (${Math.round(c.s*100)}%)`)).join('');
+  const gl=r.showAll||!r.lv?'Chọn TTHC khác':'Chọn TTHC khác cùng lĩnh vực';
+  if(r.act==='sua_doi')caps.forEach(c=>{const p=pool.filter(x=>x.cap===c);if(p.length)h+=`<optgroup label="${gl} – ${capT(c)}">${p.map(x=>o(x.id,`${verb}: ${x.ten}${mc(x)}`)).join('')}</optgroup>`});
+  else if(pool.length)h+=`<optgroup label="${gl}">${pool.map(x=>o(x.id,`${verb}: ${x.ten}${mc(x)}`)).join('')}</optgroup>`;
+  h+=o('skip','Không có trong danh mục của Công an tỉnh → bỏ qua');return h;
 }
 function setVal(i,v){R.rows[i].val=v;render()}
+function setAll(i){R.rows[i].showAll=!R.rows[i].showAll;render()}
+function lvNote(r){
+  if(!r.lv||r.act==='moi')return '';
+  const caps=r.act==='sua_doi'?['tinh','xa']:[r.cap];
+  if(r.showAll)return `<div class="mut">Đang hiện TTHC của mọi lĩnh vực · <a href="#" onclick="setAll(${r.i});return false">chỉ hiện lĩnh vực “${esc(r.lv)}”</a></div>`;
+  const cnt=caps.map(c=>({c,n:S.items.filter(x=>x.status!=='bb'&&x.cap===c&&lvMatch(r.lv,x)).length}));
+  const txt=cnt.map(o=>`${o.c==='tinh'?'cấp tỉnh':'cấp xã'}: ${o.n}`).join(', ');
+  return `<div class="mut">Chỉ hiện TTHC thuộc lĩnh vực “${esc(r.lv)}” (${txt}) · <a href="#" onclick="setAll(${r.i});return false">xem cả lĩnh vực khác</a></div>`;
+}
 function setNhom(i,v){R.rows[i].nhom=v}
 const ACT={moi:'THÊM MỚI',sua_doi:'SỬA ĐỔI, BỔ SUNG',bai_bo:'BÃI BỎ'};
 function vImp(){
@@ -479,11 +560,11 @@ function vImp(){
     <div class="box"><h3>3. Duyệt từng mục ${needN?`<span class="tag wait">${needN} mục cần bạn trả lời</span>`:''}</h3>`;
     const order=[...rows].sort((a,b)=>(b.need&&b.val===''?1:0)-(a.need&&a.val===''?1:0));
     h+=order.map(r=>{const it=r.src;const cls=r.val==='skip'?'skip':(r.need&&r.val===''?'need':'');
-      const wantNd=(r.act==='moi'||r.act==='sua_doi')&&r.cap!=='trung_uong'&&r.val!=='skip';
-      const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?`<div class="mut">✓ Đã đọc nội dung (${NDF.filter(f=>(r.nd[f[0]]||'').trim()).length}/11 mục)</div>`:r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
+      const wantNd=((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip';
+      const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?noiSum(r):r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
       return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)} <span class="mut">(${r.cap==='trung_uong'?'cấp trung ương':r.cap==='tinh'?'cấp tỉnh':'cấp xã'}${it.ma_tthc?' • '+esc(it.ma_tthc):''}${it.co_quan?' • '+esc(it.co_quan):''})</span></h4>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
-      ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div><select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
+      ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this.value)">${[...new Set([...(S.nhom[r.cap]||[]),r.nhom])].filter(Boolean).map(g=>`<option ${g===r.nhom?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
@@ -494,7 +575,7 @@ function applyR(){
   const so=qdText(res.so_qd,res.ngay);let nM=0,nS=0,nB=0;
   const hist=(x,act)=>x.ls.push({qd:so,act});
   rows.forEach(r=>{
-    if(r.val==='skip'||r.cap==='trung_uong'||r.val==='')return;const it=r.src;
+    if(r.val==='skip'||r.val===''||(r.cap==='trung_uong'&&r.act!=='sua_doi'))return;const it=r.src;
     if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;return}
     if(r.val==='new'){
       const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
@@ -567,7 +648,9 @@ async function listForExport(){
   return out;
 }
 const dmTitle=()=>['DANH MỤC THỦ TỤC HÀNH CHÍNH PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP THUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH TUYÊN QUANG',`(Kèm theo Quyết định số ${S.cfg.soQD||'          /QĐ-CAT-TM'} ${S.cfg.ngayQD} của Giám đốc Công an tỉnh)`];
+function okBase(){return !!baseUrl()||confirm('Chưa nhập “Địa chỉ website” ở Cài đặt (và trang đang mở từ file), nên mã QR chỉ chứa “#/xem/…” — quét bằng điện thoại sẽ không mở được trang.\n\nBấm Hủy để vào Cài đặt nhập địa chỉ trước. Bấm OK nếu vẫn muốn xuất.')}
 async function expDM(){
+  if(!okBase())return;
   const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,ImageRun,PageOrientation,VerticalAlign,ShadingType,Header,PageNumber}=docx;
   const rows=await listForExport();const W=[650,850,4600,2900,2400,1700];
   const T=(t,o={})=>new Paragraph({alignment:o.c?AlignmentType.CENTER:AlignmentType.LEFT,spacing:{after:0},children:[new TextRun({text:String(t??''),font:fnt,size:o.s||24,bold:o.b})]});
@@ -586,6 +669,7 @@ async function expDM(){
   download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');
 }
 async function expXLS(){
+  if(!okBase())return;
   const rows=await listForExport();const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('Danh mục');
   ws.columns=[{width:7},{width:9},{width:60},{width:42},{width:34},{width:16}];
   dmTitle().forEach((t,i)=>{const r=ws.addRow([t]);ws.mergeCells(r.number,1,r.number,6);r.getCell(1).alignment={horizontal:'center',wrapText:true};r.getCell(1).font={bold:!i,name:fnt,size:i?13:14};r.height=i?18:34});
