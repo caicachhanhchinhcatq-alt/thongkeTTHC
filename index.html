@@ -72,6 +72,11 @@ tr.bb td.n{text-decoration:line-through;color:var(--mut)}
 .err details{margin-top:6px}.err pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;max-height:200px;overflow:auto;background:#fff;padding:6px;border-radius:4px}
 dialog{border:0;border-radius:10px;padding:0;width:min(820px,95vw);max-height:92vh;box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#0008}
+#toasts{position:fixed;inset:14px 14px auto auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;width:auto;height:auto;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{display:flex;gap:10px;align-items:flex-start;min-width:240px;max-width:min(400px,92vw);background:#fff;color:#14302a;border-left:5px solid #0f7a4f;border-radius:10px;padding:11px 14px;box-shadow:0 8px 28px #0003;font-size:14px;line-height:1.4;white-space:pre-line;cursor:pointer;transform:translateX(120%);opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.toast.show{transform:none;opacity:1}
+.toast.err{border-left-color:#c0392b}.toast.warn{border-left-color:#d68910}
+.toast .ti{font-weight:700;color:#0f7a4f}.toast.err .ti{color:#c0392b}.toast.warn .ti{color:#d68910}
 .dl{padding:16px 18px}
 .dl label{display:block;font-weight:600;font-size:12.5px;margin:10px 0 3px}
 .dl input,.dl select{width:100%}
@@ -224,6 +229,16 @@ function qrUrl(t,w=240){const k=t+'|'+w;if(qrCache.has(k))return qrCache.get(k);
   const p=new Promise(res=>QRCode.toDataURL(t,{margin:1,width:w,errorCorrectionLevel:'M'},(e,u)=>res(e?'':u)));qrCache.set(k,p);return p}
 function hydrate(){document.querySelectorAll('img[data-q]').forEach(async im=>{const u=await qrUrl(im.dataset.q,160);if(u)im.src=u;delete im.dataset.q})}
 const dataToBytes=u=>{const b=atob(u.split(',')[1]);const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+function toast(msg,type,ms){type=type||'ok';
+  let c=document.getElementById('toasts');if(!c){c=document.createElement('div');c.id='toasts';c.setAttribute('popover','manual');document.body.appendChild(c)}
+  const t=document.createElement('div');t.className='toast '+type;t.setAttribute('role','status');
+  t.innerHTML=`<span class="ti">${type==='err'?'✕':type==='warn'?'!':'✓'}</span><span>${esc(msg)}</span>`;c.appendChild(t);
+  try{if(c.showPopover){if(c.matches(':popover-open'))c.hidePopover();c.showPopover()}}catch(e){} // đưa lên lớp trên cùng, nổi trên hộp thoại
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
+  const close=()=>{t.classList.remove('show');setTimeout(()=>{t.remove();if(!c.children.length){try{c.hidePopover&&c.hidePopover()}catch(e){}}},350)};
+  t.onclick=close;setTimeout(close,ms||(type==='err'?6500:3500));
+}
+const toastNext=(m,t)=>{try{sessionStorage.setItem('toast_next',JSON.stringify([m,t||'ok']))}catch(e){}};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function acceptVersion(x,note){ // “Chấp nhận”: chốt nội dung hiện tại thành phiên bản mới → mã QR mới
   const v={ver:(x.ver||0)+1,ngay:today(),qd:note||((x.ls||[]).slice(-1)[0]||{}).qd||'Nhập thông tin',noiDung:JSON.parse(JSON.stringify(x.noiDung||{}))};
@@ -283,7 +298,7 @@ function chot(){
   const so=prompt('Số, ngày của Quyết định công khai vừa ban hành (để ghi lịch sử), ví dụ 1234/QĐ-CAT-TM ngày 05/12/2026:','');
   if(so===null)return;
   S.items.forEach(x=>{if(x.tt){x.ls.forEach(h=>{if(!h.dot)h.dot=so||'đã công khai'});x.tt=''}});
-  save();render();
+  save();render();toast('Đã chốt đợt công khai');
 }
 
 /* ===== Danh mục ===== */
@@ -334,7 +349,7 @@ function previewMa(){
    (r.bad.length?`<div class="err"><b>${r.bad.length}</b> dòng không có mã dạng 3.000276:<br>${r.bad.map(esc).join('<br>')}</div>`:'');
   $('#mabtn').disabled=!r.plan.length;
 }
-function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_PLAN=[];save();render();alert('Đã gán '+n+' mã TTHC.')}
+function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_PLAN=[];save();render();toast('Đã gán '+n+' mã TTHC')}
 function edit(id){
   const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
   window._ed=x;const lv=lastVer(x);
@@ -368,19 +383,21 @@ function readForm(){
   x.noiDung=x.noiDung||{};document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>x.noiDung[t.dataset.f]=t.value);
   return true;
 }
-function saveEdit(){if(!readForm())return;save();$('#dlg').close();render()}
+function saveEdit(){if(!readForm())return;save();$('#dlg').close();render();toast('Đã lưu thủ tục')}
+async function keepScroll(fn){const g=()=>document.querySelector('#dlg .dl'),a=g(),t=a?a.scrollTop:0,y=window.scrollY;await fn();const b=g();if(b)b.scrollTop=t;window.scrollTo(0,y)}
 async function doAccept(){
   if(!readForm())return;const x=window._ed;
+  if(!db&&!confirm('Chưa kết nối Firebase (đang ở chế độ cục bộ): mã QR sẽ KHÔNG hiện nội dung khi quét bằng điện thoại hay máy khác, chỉ xem được trên chính trình duyệt này.\n\nBấm Hủy để cấu hình Firebase ở tab Cài đặt trước. Bấm OK nếu vẫn muốn chấp nhận.'))return;
   if(ndEmpty(x.noiDung)&&!confirm('TTHC này chưa có nội dung. Vẫn phát hành mã QR?'))return;
   if(x.ver&&!isDirty(x)&&!confirm('Nội dung không đổi so với phiên bản đang công khai. Vẫn sinh mã QR mới?'))return;
   const v=acceptVersion(x);
   try{await publishPub(x,v)}catch(e){x.vers.pop();x.ver=x.vers.length;alert('Không phát hành được lên Firebase: '+(e.code||e.message)+'\nKiểm tra quy tắc Firestore ở tab Cài đặt.');return}
-  await save();edit(x.id);render();
+  await save();await keepScroll(async()=>{edit(x.id);render()});toast('Đã chấp nhận – phát hành mã QR v'+v.ver);
 }
 function oldField(k){const x=window._ed;const t=document.querySelector(`#dlg textarea[data-f="${k}"]`);t.value=lastVer(x).noiDung[k]||'';t.classList.remove('chg')}
-async function dlQR(){const x=window._ed;const u=await qrUrl(pubUrl(x),600);const a=document.createElement('a');a.href=u;a.download=`QR_${x.id}_v${x.ver}.png`;a.click()}
-function manualAbolish(){const x=window._ed;if(!confirm('Bãi bỏ TTHC này khỏi danh mục?'))return;x.status='bb';x.tt='bai_bo';x.ls.push({qd:'Bãi bỏ thủ công',act:'Bãi bỏ'});save();$('#dlg').close();render()}
-function restore(){const x=window._ed;x.status='hh';x.tt='';x.ls.push({qd:'Khôi phục',act:'Khôi phục'});save();$('#dlg').close();render()}
+async function dlQR(){const x=window._ed;const u=await qrUrl(pubUrl(x),600);const a=document.createElement('a');a.href=u;a.download=`QR_${x.id}_v${x.ver}.png`;a.click();toast('Đã tải mã QR (PNG)')}
+function manualAbolish(){const x=window._ed;if(!confirm('Bãi bỏ TTHC này khỏi danh mục?'))return;x.status='bb';x.tt='bai_bo';x.ls.push({qd:'Bãi bỏ thủ công',act:'Bãi bỏ'});save();$('#dlg').close();render();toast('Đã bãi bỏ TTHC','warn')}
+function restore(){const x=window._ed;x.status='hh';x.tt='';x.ls.push({qd:'Khôi phục',act:'Khôi phục'});save();$('#dlg').close();render();toast('Đã khôi phục TTHC')}
 
 /* ===== Gọi Gemini: phân loại lỗi, thử lại, ghi chi tiết ===== */
 class AIErr extends Error{constructor(kind,title,hint,detail){super(title);this.kind=kind;this.title=title;this.hint=hint||'';this.detail=detail||''}}
@@ -463,10 +480,10 @@ Quy tắc:
 Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
 const promptB=(ten,cap)=>`Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${({tinh:'cấp tỉnh',xa:'cấp xã',trung_uong:'cấp trung ương'})[cap]||'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và gõ lại nội dung từ file tải lên của từng mục. Trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
-Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Mục không có thì "". ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
+Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Nếu văn bản CÓ ghi mục đó thì gõ lại đúng chữ đã ghi, kể cả khi chỉ là “Không”, “Không có” hay “Không thu lệ phí” (KHÔNG được để trống); chỉ để "" khi văn bản hoàn toàn không có mục đó. ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
 const promptC=ten=>`Tài liệu này là nội dung thủ tục hành chính “${ten}”. Gõ lại nội dung từ file tải lên của từng mục và trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
-(Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Mục không có thì "". ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
+(Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Nếu văn bản CÓ ghi mục đó thì gõ lại đúng chữ đã ghi, kể cả khi chỉ là “Không”, “Không có” hay “Không thu lệ phí” (KHÔNG được để trống); chỉ để "" khi văn bản hoàn toàn không có mục đó. ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
 async function aiFill(){
   const st=$('#e_aist');st.innerHTML='';const bt=$('#e_ai');bt.disabled=true;
   try{
@@ -475,7 +492,7 @@ async function aiFill(){
     const r=await gemNd(parts,promptC(ten),m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
     const o=mapAI(parseJSON(r.text,r.meta));let n=0;
     document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{const v=o[t.dataset.f];if(v&&v.trim()){t.value=v;n++}});
-    st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`;
+    st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`;toast(`Đã điền ${n}/11 mục từ file`);
   }catch(e){st.innerHTML=errHtml(e)}
   bt.disabled=false;
 }
@@ -490,7 +507,7 @@ async function runAI(){
     const a=await gem([...parts,{text:PROMPT_A}],say);const res=parseJSON(a.text,a.meta);
     if(!res||!Array.isArray(res.items)||!res.items.length)throw new AIErr('noitems','AI không tìm thấy TTHC nào trong file','Kiểm tra file có đúng là quyết định công bố TTHC, ảnh có rõ không.',a.meta+' • '+a.text.slice(0,300));
     R={res,rows:buildRows(S,res),parts,busy:true};render();
-    await fetchContents();
+    await fetchContents();toast(`Đã đọc xong quyết định (${R.rows.length} mục). Hãy duyệt từng mục.`);
   }catch(e){const el=$('#aistat');if(el)el.innerHTML=errHtml(e);if(R)R.busy=false;if(R)render()}
   const g=$('#go');if(g)g.disabled=false;
 }
@@ -505,8 +522,8 @@ async function readOne(r){
   catch(e){r.noiSt='err';r.noiErr=e}
 }
 const hasBrk=o=>NDF.some(f=>String((o||{})[f[0]]||'').indexOf('¶')>=0);
-function delBrkRow(i){const r=R.rows[i];NDF.forEach(([k])=>{if(r.nd[k])r.nd[k]=stripBreak(r.nd[k])});render()}
-function delBrkDlg(){let n=0;document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{if(t.value.indexOf('¶')>=0){t.value=stripBreak(t.value);n++}});$('#e_aist').innerHTML=`<div class="ok">Đã xóa ký tự ¶ ở ${n} mục. Hãy kiểm tra rồi bấm Lưu.</div>`}
+function delBrkRow(i){const r=R.rows[i];NDF.forEach(([k])=>{if(r.nd[k])r.nd[k]=stripBreak(r.nd[k])});render();toast('Đã xóa ký tự ¶')}
+function delBrkDlg(){let n=0;document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{if(t.value.indexOf('¶')>=0){t.value=stripBreak(t.value);n++}});$('#e_aist').innerHTML=`<div class="ok">Đã xóa ký tự ¶ ở ${n} mục. Hãy kiểm tra rồi bấm Lưu.</div>`;toast(`Đã xóa ký tự ¶ ở ${n} mục`)}
 const brkBtn=r=>hasBrk(r.nd)?` <button class="b sm alt" onclick="delBrkRow(${r.i})">Xóa ký tự ¶</button>`:'';
 function noiSum(r){ // báo rõ mục nào thiếu và vì sao (bị Gemini chặn RECITATION hay AI để trống)
   const miss=NDF.filter(f=>!(r.nd[f[0]]||'').trim());const blk=new Set((r.noiBlock||[]).map(k=>AIKEY[k]));
@@ -589,7 +606,7 @@ function applyR(){
   if(!S.qds.some(q=>q.so===res.so_qd))S.qds.push({so:res.so_qd,ngay:res.ngay,veViec:res.ve_viec,linhVuc:res.linh_vuc});
   const line=`Căn cứ ${qdText(res.so_qd,res.ngay)} của Bộ trưởng Bộ Công an ${(res.ve_viec||'').replace(/^V\/?v\s*/i,'về việc ').replace(/^Về việc/,'về việc')};`;
   const ls=S.cfg.canCu.split('\n');if(!ls.some(l=>l.includes(res.so_qd))){const k=ls.findIndex(l=>/^Xét đề nghị/.test(l));k<0?ls.push(line):ls.splice(k,0,line);S.cfg.canCu=ls.join('\n')}
-  save();R=null;TAB='dm';FILTER='wait';render();alert(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận”: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`);
+  save();R=null;TAB='dm';FILTER='wait';render();toast(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận”: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`,'ok',9000);
 }
 
 /* ===== Xuất văn bản (thể thức Nghị định 30/2020/NĐ-CP) ===== */
@@ -635,7 +652,7 @@ function expQD(){
     D(4,'Thủ trưởng các đơn vị cấp phòng, Công an các xã, phường và các cá nhân, tổ chức, cơ quan, doanh nghiệp có liên quan chịu trách nhiệm thi hành Quyết định này./.',1),foot];
   const d=new Document({styles:{default:{document:{run:{font:fnt,size:28}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
     headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},children:body}]});
-  docx.Packer.toBlob(d).then(b=>download(b,'Quyet_dinh_cong_khai_TTHC.docx'));
+  docx.Packer.toBlob(d).then(b=>{download(b,'Quyet_dinh_cong_khai_TTHC.docx');toast('Đã xuất Quyết định công khai (Word)')});
 }
 async function listForExport(){
   const out=[];
@@ -666,7 +683,7 @@ async function expDM(){
     headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},
     children:[...dmTitle().map((t,i)=>new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:80},children:[new TextRun({text:t,font:fnt,size:i?26:28,bold:!i,italics:!!i})]})),
     new Paragraph({text:''}),new Table({width:{size:W.reduce((a,b)=>a+b),type:WidthType.DXA},columnWidths:W,rows:trs})]}]});
-  download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');
+  download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');toast('Đã xuất Danh mục (Word)');
 }
 async function expXLS(){
   if(!okBase())return;
@@ -683,7 +700,7 @@ async function expXLS(){
       x.eachCell({includeEmpty:true},c=>c.border=bd);
       if(r.qr){const id=wb.addImage({base64:r.qr,extension:'png'});ws.addImage(id,{tl:{col:5.1,row:x.number-1+0.08},ext:{width:78,height:78}})}}
   }
-  download(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Danh_muc_TTHC.xlsx');
+  download(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Danh_muc_TTHC.xlsx');toast('Đã xuất Danh mục (Excel)');
 }
 
 /* ===== Trang công khai cho người quét QR ===== */
@@ -694,7 +711,7 @@ async function viewPublic(id,ver){
     let d=null,latest=ver;
     if(db){const a=await db.collection('pub').doc(id+'__'+ver).get();d=a.exists?a.data():null;const l=await db.collection('pub').doc(id+'__latest').get();if(l.exists)latest=l.data().ver}
     else{const l=JSON.parse(localStorage.getItem('tthc_v1')||'null');const x=l&&l.items.find(i=>i.id===id);const v=x&&(x.vers||[]).find(v=>v.ver===ver);if(v){d={ten:x.ten,cap:x.cap,nhom:x.nhom,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung};latest=x.ver}}
-    if(!d){pc().innerHTML='<b>Không tìm thấy nội dung.</b><div class="mut">Mã QR có thể đã hết hiệu lực hoặc chưa được phát hành.</div>';return}
+    if(!d){pc().innerHTML='<b>Không tìm thấy nội dung.</b><div class="mut">Mã QR có thể đã hết hiệu lực hoặc chưa được phát hành.</div>'+(db?'':'<div class="warn">Trang này chưa kết nối Firebase nên chỉ đọc được dữ liệu lưu trên chính trình duyệt này. Người quản trị cần cấu hình Firebase và đưa file index.html có nhúng cấu hình lên máy chủ.</div>');return}
     const nd=d.noiDung||{};
     pc().innerHTML=`<h2>${esc(d.ten)}</h2><div class="mut">${d.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(d.nhom)} • Phiên bản ${d.ver} (${esc(d.ngay)}) • ${esc(d.qd||'')}</div>
     ${latest>d.ver?`<div class="warn">Đã có phiên bản mới hơn (v${latest}). <a href="#/xem/${esc(id)}/${latest}" onclick="setTimeout(()=>location.reload(),50)">Xem bản mới nhất</a></div>`:''}
@@ -725,11 +742,11 @@ function vFbBox(){
   <div class="row" style="margin-top:6px"><button class="b" onclick="saveFb()">Lưu cấu hình &amp; tải lại</button>${c?'<button class="b alt" onclick="testFb()">Kiểm tra kết nối</button><button class="b alt" onclick="clearFb()">Xóa cấu hình</button>':''}</div><div id="fbst"></div>`;
 }
 function parseFb(t){const o={};['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'].forEach(k=>{const m=t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]});return o}
-function saveFb(){const o=parseFb($('#fbc').value);if(!o.apiKey||!o.projectId){$('#fbst').innerHTML='<div class="err">Không đọc được apiKey/projectId. Hãy dán nguyên khối firebaseConfig lấy từ Firebase.</div>';return}localStorage.setItem('fb_config',JSON.stringify(o));location.reload()}
-function clearFb(){if(confirm('Xóa cấu hình Firebase khỏi trình duyệt này?')){localStorage.removeItem('fb_config');location.reload()}}
+function saveFb(){const o=parseFb($('#fbc').value);if(!o.apiKey||!o.projectId){$('#fbst').innerHTML='<div class="err">Không đọc được apiKey/projectId. Hãy dán nguyên khối firebaseConfig lấy từ Firebase.</div>';return}localStorage.setItem('fb_config',JSON.stringify(o));toastNext('Đã lưu cấu hình Firebase');location.reload()}
+function clearFb(){if(confirm('Xóa cấu hình Firebase khỏi trình duyệt này?')){localStorage.removeItem('fb_config');toastNext('Đã xóa cấu hình Firebase','warn');location.reload()}}
 async function testFb(){
   const st=$('#fbst');if(!db){st.innerHTML='<div class="err">Chưa kết nối. Tải lại trang sau khi lưu cấu hình.</div>';return}
-  try{await db.collection('pub').doc('__ping').get();st.innerHTML='<div class="ok">Kết nối Firestore tốt, quy tắc đọc công khai hoạt động.</div>'}
+  try{await db.collection('pub').doc('__ping').get();st.innerHTML='<div class="ok">Kết nối Firestore tốt, quy tắc đọc công khai hoạt động.</div>';toast('Kết nối Firestore tốt')}
   catch(e){st.innerHTML=`<div class="err">${e.code==='permission-denied'?'Firestore từ chối: chưa dán/publish quy tắc ở bước 6.':esc(e.code||e.message)}</div>`}
 }
 async function dlEmbedded(){
@@ -738,11 +755,11 @@ async function dlEmbedded(){
     const src=await (await fetch(location.href.split('#')[0])).text();
     const re=new RegExp('/\\*FB'+'CFG\\*/[\\s\\S]*?/\\*EN'+'D\\*/');
     if(!re.test(src))throw new Error('không tìm thấy vị trí cấu hình');
-    download(new Blob([src.replace(re,()=>'/*FB'+'CFG*/'+JSON.stringify(c)+'/*EN'+'D*/')],{type:'text/html'}),'index.html');
+    download(new Blob([src.replace(re,()=>'/*FB'+'CFG*/'+JSON.stringify(c)+'/*EN'+'D*/')],{type:'text/html'}),'index.html');toast('Đã tạo file index.html có nhúng cấu hình Firebase');
   }catch(e){const line='const FB_CONFIG = /*FB'+'CFG*/'+JSON.stringify(c)+'/*EN'+'D*/;';$('#fbst').innerHTML=`<div class="warn">Không tự tạo được file (${esc(e.message)}; thường do mở file trực tiếp từ ổ đĩa). Hãy mở index.html bằng trình soạn thảo, thay dòng bắt đầu bằng <code>const FB_CONFIG</code> bằng dòng sau:<pre class="code">${esc(line)}</pre></div>`}
 }
 function vCd(){
-  return `<div class="box"><h3>Gemini (đọc quyết định)</h3><div class="row"><input type="password" id="gk" placeholder="Gemini API key" value="${esc(localStorage.getItem('gemini_key')||'')}" style="min-width:300px"><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="localStorage.setItem('gemini_key',$('#gk').value.trim());localStorage.setItem('gemini_model',$('#gm').value.trim());alert('Đã lưu')">Lưu</button></div><div class="mut">Key và tên model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
+  return `<div class="box"><h3>Gemini (đọc quyết định)</h3><div class="row"><input type="password" id="gk" placeholder="Gemini API key" value="${esc(localStorage.getItem('gemini_key')||'')}" style="min-width:300px"><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="localStorage.setItem('gemini_key',$('#gk').value.trim());localStorage.setItem('gemini_model',$('#gm').value.trim());toast('Đã lưu khóa và model Gemini')">Lưu</button></div><div class="mut">Key và tên model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
   <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render()">Lưu</button></div>
   <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
   <div class="box"><h3>Firebase: đồng bộ, đăng nhập, trang xem công khai</h3>
@@ -765,16 +782,17 @@ function vCd(){
   <button class="b alt" onclick="undo()">Hoàn tác lần áp dụng gần nhất</button><button class="b red" onclick="resetAll()">Về dữ liệu gốc (Excel tháng 9/2026)</button></div></div>`;
 }
 function restoreFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render()}catch(e){alert('File không hợp lệ')}};r.readAsText(f)}
-function undo(){const u=localStorage.getItem('tthc_undo');if(!u){alert('Không có bản để hoàn tác');return}if(confirm('Hoàn tác lần áp dụng gần nhất?')){S=JSON.parse(u);localStorage.removeItem('tthc_undo');save();render()}}
+function undo(){const u=localStorage.getItem('tthc_undo');if(!u){toast('Không có bản để hoàn tác','warn');return}if(confirm('Hoàn tác lần áp dụng gần nhất?')){S=JSON.parse(u);localStorage.removeItem('tthc_undo');save();render();toast('Đã hoàn tác lần áp dụng gần nhất')}}
 async function resetAll(){
   if(!confirm('Xóa mọi thay đổi và nội dung đã nhập, quay về danh mục gốc 159 TTHC?'))return;
   S=seed();
   if(db){try{const its=await db.collection('items').get();const keep=new Set(S.items.map(x=>x.id));const b=db.batch();its.docs.forEach(d=>{if(!keep.has(d.id))b.delete(d.ref)});await b.commit()}catch(e){console.error(e)}sent.clear()}
-  await save();render();
+  await save();render();toast('Đã quay về danh mục gốc','warn');
 }
 
 /* ===== Khởi động ===== */
 async function boot(){
+  try{const q=sessionStorage.getItem('toast_next');if(q){sessionStorage.removeItem('toast_next');const [m,t]=JSON.parse(q);setTimeout(()=>toast(m,t),500)}}catch(e){}
   const route=location.hash.match(/^#\/xem\/([^/]+)\/(\d+)/);
   const cfg=fbCfg();
   if(cfg&&window.firebase){try{firebase.initializeApp(cfg);db=firebase.firestore();auth=firebase.auth()}catch(e){console.error(e);db=null}}
