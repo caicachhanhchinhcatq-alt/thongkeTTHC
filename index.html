@@ -129,7 +129,8 @@ const tidyCanCu=t=>String(t||'').replace(/\b(Luật|Pháp lệnh|Nghị quyết|
 const mapAI=j=>{const o={};Object.keys(AIKEY).forEach(k=>{const v=j&&j[k];o[AIKEY[k]]=Array.isArray(v)?v.join('\n'):String(v||'')});o.canCu=tidyCanCu(o.canCu);return o};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function sim(a,b){const A=new Set(norm(a).split(' ')),B=new Set(norm(b).split(' '));let i=0;A.forEach(w=>{if(B.has(w))i++});const u=A.size+B.size-i;return u?i/u:0}
-function guessNhom(S,it,meta){const gs=S.nhom[it.cap]||[];const lv=it.linh_vuc||meta.linh_vuc||'';let best='',bs=0;gs.forEach(g=>{const s=sim(lv,g);if(s>bs){bs=s;best=g}});return bs>=.4?best:(lv||gs[0]||'')}
+const cleanLv=t=>{t=String(t||'').replace(/^\s*lĩnh vực\s+/i,'').trim();return t?t[0].toUpperCase()+t.slice(1):t};
+function guessNhom(S,it,meta){const gs=S.nhom[it.cap]||[];const lv=cleanLv(it.linh_vuc||meta.linh_vuc);let best='',bs=0;gs.forEach(g=>{const s=sim(lv,g);if(s>bs){bs=s;best=g}});return bs>=.8?best:(lv||gs[0]||'')}
 const tokSet=s=>new Set(norm(s).split(' ').filter(Boolean));
 function lvMatch(lv,x){const A=tokSet(lv);if(!A.size)return true;return [x.nhom,x.linhVuc].some(s=>{const B=tokSet(s);if(!B.size)return false;let i=0;A.forEach(w=>{if(B.has(w))i++});return i/Math.min(A.size,B.size)>=.9})}
 function buildRows(S,res){
@@ -355,13 +356,12 @@ function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_
 function edit(id){
   const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
   window._ed=x;const lv=lastVer(x);
-  const nopts=cap=>(S.nhom[cap]||[]).map(g=>`<option ${g===x.nhom?'selected':''}>${esc(g)}</option>`).join('');
   const fields=NDF.map(([k,t])=>{const cur=(x.noiDung||{})[k]||'',old=lv?(lv.noiDung[k]||''):'';const ch=lv&&cur.trim()!==old.trim();
     return `<label>${t}${ch?' <span class="tag sua">đã đổi so với bản đang công khai</span>':''}</label><textarea class="${ch?'chg':''}" rows="${Math.min(10,Math.max(2,cur.split('\n').length+1))}" data-f="${k}">${esc(cur)}</textarea>${ch?`<details><summary class="mut">Bản đang công khai (v${lv.ver})</summary><div class="hist" style="white-space:pre-wrap">${esc(old)||'(trống)'}</div><button class="b sm alt" onclick="oldField('${k}')">↶ Lấy lại bản cũ</button></details>`:''}`}).join('');
   $('#dlg').innerHTML=`<div class="dl" style="overflow:auto;max-height:90vh"><h3 style="margin:0">${id?'Thủ tục hành chính':'Thêm TTHC'} ${tagOf(x)}</h3>
   <label>Tên thủ tục hành chính</label><input id="e_ten" value="${esc(x.ten)}">
-  <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div><label>Cấp</label><select id="e_cap" ${id?'disabled':''} onchange="document.getElementById('e_nhom').innerHTML=(S.nhom[this.value]||[]).map(g=>'<option>'+g+'</option>').join('')"><option value="tinh" ${x.cap==='tinh'?'selected':''}>Cấp tỉnh</option><option value="xa" ${x.cap==='xa'?'selected':''}>Cấp xã</option></select></div>
-  <div><label>Nhóm lĩnh vực (cột Nhóm)</label><select id="e_nhom">${nopts(x.cap)}</select></div></div>
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div><label>Cấp</label><select id="e_cap" ${id?'disabled':''} onchange="var n=document.getElementById('e_nhom');n.innerHTML=nhomOpts(this.value,'');n.dataset.prev=n.value"><option value="tinh" ${x.cap==='tinh'?'selected':''}>Cấp tỉnh</option><option value="xa" ${x.cap==='xa'?'selected':''}>Cấp xã</option></select></div>
+  <div><label>Nhóm lĩnh vực (cột Nhóm)</label><select id="e_nhom" data-prev="${esc(x.nhom)}" onchange="pickNhomD(this)">${nhomOpts(x.cap,x.nhom)}</select></div></div>
   <label>Số quyết định (cột “Số quyết định”)</label><input id="e_qd" value="${esc(x.qd)}">
   <label>Lĩnh vực (cột “Lĩnh vực”)</label><input id="e_lv" value="${esc(x.linhVuc)}">
   <label>Mã TTHC (nếu có)</label><input id="e_ma" value="${esc(x.ma)}">
@@ -381,7 +381,7 @@ function readForm(){
   const ten=$('#e_ten').value.trim();if(!ten){alert('Nhập tên TTHC');return false}
   x.ten=ten;
   if(isNew){x.cap=$('#e_cap').value;x.id='m'+Date.now();x.tt='moi';x.ls=[{qd:'Thêm thủ công',act:'Thêm mới'}];S.items.push(x)}
-  x.nhom=$('#e_nhom').value;x.qd=$('#e_qd').value.trim();x.linhVuc=$('#e_lv').value.trim();x.ma=$('#e_ma').value.trim();
+  x.nhom=$('#e_nhom').value;if(x.nhom&&x.nhom!==NEWG&&!(S.nhom[x.cap]||[]).includes(x.nhom))(S.nhom[x.cap]=S.nhom[x.cap]||[]).push(x.nhom);x.qd=$('#e_qd').value.trim();x.linhVuc=$('#e_lv').value.trim();x.ma=$('#e_ma').value.trim();
   x.noiDung=x.noiDung||{};document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>x.noiDung[t.dataset.f]=t.value);
   return true;
 }
@@ -473,10 +473,11 @@ async function readFiles(fs){
 }
 const PROMPT_A=`Bạn đọc Quyết định của Bộ trưởng Bộ Công an công bố thủ tục hành chính (TTHC). Trả về DUY NHẤT một JSON:
 {"so_qd":"6963/QĐ-BCA-C06","ngay":"29/10/2026","ve_viec":"Về việc công bố ... (chép đúng trích yếu)","linh_vuc":"Định danh và xác thực điện tử","tong":{"moi":7,"sua_doi":4,"bai_bo":21},
-"items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|xa","ma_tthc":"","ten":"","co_quan":""}]}
+"items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|xa","linh_vuc":"","ma_tthc":"","ten":"","co_quan":""}]}
 Quy tắc:
 - Lấy ĐỦ mọi TTHC ở Phần I (danh mục): mục “TTHC mới” → moi, “được sửa đổi, bổ sung” → sua_doi, “bị bãi bỏ” → bai_bo. Mỗi dòng của bảng là 1 item, kể cả khi trùng tên ở cấp khác nhau.
 - cap: xác định theo cột “Cơ quan thực hiện” (và mục A/B/C nếu bảng có chia): A. cấp trung ương (Cục/Bộ Công an) → trung_uong; B. cấp tỉnh (Phòng…, Công an cấp tỉnh) → tinh; C. cấp xã (Công an xã, phường, đặc khu) → xa. Bảng không chia A/B/C (kể cả bảng bãi bỏ và danh mục mới chỉ có cột “Cơ quan thực hiện”) thì suy ra cấp từ cột đó. QUAN TRỌNG: nếu một TTHC được thực hiện ở NHIỀU cấp (ví dụ “Thực hiện tại cấp trung ương (Cục Cảnh sát giao thông), cấp tỉnh (Phòng Cảnh sát giao thông)”) và trong đó có cấp tỉnh hoặc cấp xã thì chọn tinh (hoặc xa), KHÔNG chọn trung_uong; chỉ chọn trung_uong khi cơ quan thực hiện CHỈ có cấp trung ương. Trong co_quan phải giữ nguyên chữ chỉ cấp như trong văn bản (ví dụ “cấp trung ương: Cục …; cấp tỉnh: Phòng …”), không rút gọn.
+- linh_vuc: tên lĩnh vực của chính dòng đó, lấy từ dòng tiêu đề “Lĩnh vực …” đứng phía trên nhóm dòng trong bảng (bỏ chữ “Lĩnh vực” ở đầu, chép đúng chữ trong văn bản, ví dụ “bảo đảm trật tự, an toàn giao thông đường bộ”); không có tiêu đề thì để "".
 - ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
 - tong: số lượng ghi ở Điều 1 của quyết định.
 Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
@@ -564,7 +565,14 @@ function lvNote(r){
   const txt=cnt.map(o=>`${o.c==='tinh'?'cấp tỉnh':'cấp xã'}: ${o.n}`).join(', ');
   return `<div class="mut">Chỉ hiện TTHC thuộc lĩnh vực “${esc(r.lv)}” (${txt}) · <a href="#" onclick="setAll(${r.i});return false">xem cả lĩnh vực khác</a></div>`;
 }
-function setNhom(i,v){R.rows[i].nhom=v}
+const NEWG='__new__';
+const nhomOpts=(cap,cur)=>[...new Set([...(S.nhom[cap]||[]),cur])].filter(Boolean).map(g=>`<option ${g===cur?'selected':''}>${esc(g)}</option>`).join('')+`<option value="${NEWG}">＋ Nhập nhóm khác…</option>`;
+function setNhom(i,sel){const r=R.rows[i];let v=sel.value;
+  if(v===NEWG){v=(prompt('Tên nhóm lĩnh vực mới:','')||'').trim();if(!v){sel.innerHTML=nhomOpts(r.cap,r.nhom);return}}
+  r.nhom=v;sel.innerHTML=nhomOpts(r.cap,v)}
+function pickNhomD(sel){let v=sel.value;
+  if(v===NEWG){v=(prompt('Tên nhóm lĩnh vực mới:','')||'').trim();if(!v){sel.innerHTML=nhomOpts($('#e_cap').value,sel.dataset.prev);return}}
+  sel.dataset.prev=v;sel.innerHTML=nhomOpts($('#e_cap').value,v)}
 const ACT={moi:'THÊM MỚI',sua_doi:'SỬA ĐỔI, BỔ SUNG',bai_bo:'BÃI BỎ'};
 function vImp(){
   let h=`<div class="box"><h3>1. Chọn quyết định của Bộ (PDF hoặc ảnh các trang)</h3><div class="row"><input type="file" id="f_qd" accept=".pdf,image/*" multiple><button class="b" id="go" onclick="runAI()">Đọc bằng AI</button></div><div id="aistat"></div>
@@ -586,7 +594,7 @@ function vImp(){
       return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)} <span class="mut">(${r.cap==='trung_uong'?'cấp trung ương':r.cap==='tinh'?'cấp tỉnh':'cấp xã'}${it.ma_tthc?' • '+esc(it.ma_tthc):''}${it.co_quan?' • '+esc(it.co_quan):''})</span></h4>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
       ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
-      ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this.value)">${[...new Set([...(S.nhom[r.cap]||[]),r.nhom])].filter(Boolean).map(g=>`<option ${g===r.nhom?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}${nd}</div>`}).join('');
+      ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
   return h;
@@ -600,7 +608,7 @@ function applyR(){
     if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;return}
     if(r.val==='new'){
       const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
-      const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:res.linh_vuc||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[]};
+      const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:cleanLv(it.linh_vuc||res.linh_vuc)||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[]};
       hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;return}
     const x=S.items.find(i=>i.id===r.val);if(!x)return;
     x.qd=so;if(it.ma_tthc)x.ma=it.ma_tthc;
