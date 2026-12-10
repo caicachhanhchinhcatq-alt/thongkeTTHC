@@ -1,0 +1,2 @@
+// Cấu hình Firebase (thông tin định danh dự án, không phải mật khẩu). Đặt cạnh index.html.
+window.FB_CONFIG_EXT = {"apiKey":"AIzaSyCv-0P6p2bstIS2t_eulrbw1IGl6FTNV3o","authDomain":"thongketthc.firebaseapp.com","projectId":"thongketthc","storageBucket":"thongketthc.firebasestorage.app","messagingSenderId":"1061951973499","appId":"1:1061951973499:web:35187c2ab7dc3a338adade","measurementId":"G-490S3QC2KG"};
