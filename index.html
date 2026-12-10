@@ -476,7 +476,7 @@ const PROMPT_A=`Bạn đọc Quyết định của Bộ trưởng Bộ Công an 
 "items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|xa","ma_tthc":"","ten":"","co_quan":""}]}
 Quy tắc:
 - Lấy ĐỦ mọi TTHC ở Phần I (danh mục): mục “TTHC mới” → moi, “được sửa đổi, bổ sung” → sua_doi, “bị bãi bỏ” → bai_bo. Mỗi dòng của bảng là 1 item, kể cả khi trùng tên ở cấp khác nhau.
-- cap: mục “A. cấp trung ương” (cơ quan thực hiện là Cục/Bộ Công an) → trung_uong; “B. cấp tỉnh” (Phòng…, cơ quan quản lý xuất nhập cảnh Công an cấp tỉnh) → tinh; “C. cấp xã” (Công an xã, phường, đặc khu) → xa. Bảng bãi bỏ không chia A/B/C: suy ra cấp từ cột “Cơ quan thực hiện”.
+- cap: xác định theo cột “Cơ quan thực hiện” (và mục A/B/C nếu bảng có chia): A. cấp trung ương (Cục/Bộ Công an) → trung_uong; B. cấp tỉnh (Phòng…, Công an cấp tỉnh) → tinh; C. cấp xã (Công an xã, phường, đặc khu) → xa. Bảng không chia A/B/C (kể cả bảng bãi bỏ và danh mục mới chỉ có cột “Cơ quan thực hiện”) thì suy ra cấp từ cột đó. QUAN TRỌNG: nếu một TTHC được thực hiện ở NHIỀU cấp (ví dụ “Thực hiện tại cấp trung ương (Cục Cảnh sát giao thông), cấp tỉnh (Phòng Cảnh sát giao thông)”) và trong đó có cấp tỉnh hoặc cấp xã thì chọn tinh (hoặc xa), KHÔNG chọn trung_uong; chỉ chọn trung_uong khi cơ quan thực hiện CHỈ có cấp trung ương. Trong co_quan phải giữ nguyên chữ chỉ cấp như trong văn bản (ví dụ “cấp trung ương: Cục …; cấp tỉnh: Phòng …”), không rút gọn.
 - ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
 - tong: số lượng ghi ở Điều 1 của quyết định.
 Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
@@ -508,11 +508,13 @@ async function runAI(){
     say('Bước 1/2: đọc danh mục TTHC mới / sửa đổi / bãi bỏ… (có thể mất 1–2 phút)');
     const a=await gem([...parts,{text:PROMPT_A}],say);const res=parseJSON(a.text,a.meta);
     if(!res||!Array.isArray(res.items)||!res.items.length)throw new AIErr('noitems','AI không tìm thấy TTHC nào trong file','Kiểm tra file có đúng là quyết định công bố TTHC, ảnh có rõ không.',a.meta+' • '+a.text.slice(0,300));
+    fixCap(res.items);
     R={res,rows:buildRows(S,res),parts,busy:true};render();
     await fetchContents();toast(`Đã đọc xong quyết định (${R.rows.length} mục). Hãy duyệt từng mục.`);
   }catch(e){const el=$('#aistat');if(el)el.innerHTML=errHtml(e);if(R)R.busy=false;if(R)render()}
   const g=$('#go');if(g)g.disabled=false;
 }
+function fixCap(items){items.forEach(it=>{if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
 async function fetchContents(){
   const todo=R.rows.filter(r=>((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip');
   let k=0;
