@@ -582,13 +582,17 @@ function setQM(v){ // đổi kiểu lọc; mặc định lấy mốc của quy�
   if(!QF.d)QF.d=ref;if(!QF.mo)QF.mo=+ref.slice(5,7);if(!QF.y)QF.y=ref.slice(0,4);render();
 }
 function qf(k,v){QF[k]=v;render()}
-function qdBox(){
-  const rg=qRange(),dm=x=>fromIso(x);
+function qdView(){ // danh sách quyết định đang hiển thị ở Tổng quan (đã lọc + sắp xếp); expBCA xuất đúng danh sách này
+  const rg=qRange();
   let L=S.qds.map((q,i)=>({q,i,k:qdIso(q)}));
   const noDate=L.filter(z=>!z.k).length;
   if(rg)L=L.filter(z=>z.k&&z.k>=rg[0]&&z.k<=rg[1]);
   const sg=QF.o==='desc'?-1:1;
   L.sort((a,b)=>(!a.k||!b.k)?(!a.k-!b.k||a.i-b.i):((a.k<b.k?-1:a.k>b.k?1:a.i-b.i)*sg));
+  return {rg,L,noDate};
+}
+function qdBox(){
+  const {rg,L,noDate}=qdView(),dm=x=>fromIso(x);
   const opt=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
   const ctl={all:'',
     tuan:`<input type="date" value="${esc(QF.d)}" onchange="qf('d',this.value)" title="Chọn một ngày bất kỳ trong tuần">${rg?`<span class="mut">Tuần ${dm(rg[0])} – ${dm(rg[1])} (thứ Hai – Chủ nhật)</span>`:''}`,
@@ -597,7 +601,8 @@ function qdBox(){
     tuychon:`<input type="date" value="${esc(QF.from)}" onchange="qf('from',this.value)" title="Từ ngày"><span class="mut">đến</span><input type="date" value="${esc(QF.to)}" onchange="qf('to',this.value)" title="Đến ngày">`}[QF.m];
   const list=L.map(({q,i})=>`<div class="hist">• <b>${esc(qdText(q.so,fullDate(q.ngay)))}</b> – ${esc(q.veViec||'')}${fullDate(q.ngay)?'':' <span class="tag wait">Thiếu ngày ban hành</span>'} <details style="display:inline-block"><summary class="mut">Sửa ngày</summary><input type="date" value="${isoDate(q.ngay)}"> <button class="b sm" onclick="setNgayQd(${i},this.previousElementSibling.value)">Lưu</button></details></div>`).join('');
   return `<div class="box"><h3>Quyết định của Bộ đã import (${rg?L.length+'/':''}${S.qds.length})</h3>${S.qds.length?`
-   <div class="row"><select onchange="setQM(this.value)">${opt('all','Tất cả thời gian',QF.m)}${opt('tuan','Theo tuần',QF.m)}${opt('thang','Theo tháng',QF.m)}${opt('nam','Theo năm',QF.m)}${opt('tuychon','Mốc tùy chọn',QF.m)}</select>${ctl}<select onchange="qf('o',this.value)" title="Thứ tự theo ngày ban hành">${opt('asc','Cũ → mới (trước, sau)',QF.o)}${opt('desc','Mới → cũ',QF.o)}</select></div>
+   <div class="row"><select onchange="setQM(this.value)">${opt('all','Tất cả thời gian',QF.m)}${opt('tuan','Theo tuần',QF.m)}${opt('thang','Theo tháng',QF.m)}${opt('nam','Theo năm',QF.m)}${opt('tuychon','Mốc tùy chọn',QF.m)}</select>${ctl}<select onchange="qf('o',this.value)" title="Thứ tự theo ngày ban hành">${opt('asc','Cũ → mới (trước, sau)',QF.o)}${opt('desc','Mới → cũ',QF.o)}</select><button class="b" onclick="expBCA()" ${L.length?'':'disabled'}>Xuất danh sách Word (${L.length} QĐ)</button></div>
+   <div class="mut">Danh sách Word xuất đúng các quyết định đang hiển thị bên dưới (theo bộ lọc và thứ tự đã chọn).</div>
    ${list||'<span class="mut">Không có quyết định nào trong khoảng thời gian này.</span>'}${rg&&noDate?`<div class="mut" style="margin-top:6px">${noDate} quyết định thiếu ngày ban hành nên không xếp được vào khoảng thời gian (bỏ lọc để xem và bổ sung ngày).</div>`:''}`:'<span class="mut">Chưa có.</span>'}</div>`;
 }
 
@@ -1055,8 +1060,6 @@ function vXuat(){
   <div class="row"><label>Chức danh ký</label><input value="${esc(S.cfg.chucDanh)}" oninput="S.cfg.chucDanh=this.value;save()"><label>Người ký</label><input value="${esc(S.cfg.nguoiKy)}" oninput="S.cfg.nguoiKy=this.value;save()"></div>
   <div class="mut">Các căn cứ (mỗi dòng một căn cứ; quyết định của Bộ đã import tự được thêm vào):</div><textarea rows="9" oninput="S.cfg.canCu=this.value;save()">${esc(S.cfg.canCu)}</textarea>
   <div class="row" style="margin-top:8px"><button class="b" onclick="expQD()">Xuất Quyết định (Word)</button></div></div>
-  <div class="box"><h3>Danh sách quyết định công bố của Bộ trưởng Bộ Công an (${bcaList().length})</h3><div class="row"><button class="b" onclick="expBCA()" ${S.qds.length?'':'disabled'}>Xuất danh sách (Word)</button></div>
-  <div class="mut">Chỉ gồm các quyết định của Bộ đã import và áp dụng vào danh mục.</div></div>
   <div class="box"><h3>Danh mục kèm theo (6 cột: STT, Nhóm, Tên TTHC, Số quyết định, Lĩnh vực, Mã QR)</h3><div class="row"><button class="b" onclick="expDM()">Xuất Danh mục (Word, in khổ ngang)</button><button class="b alt" onclick="expXLS()">Xuất Danh mục (Excel)</button></div>
   <div class="mut">Chỉ gồm TTHC hiện hành. Mã QR do hệ thống sinh, trỏ tới trang nội dung phiên bản đã chấp nhận của từng TTHC.</div></div>`;
 }
@@ -1089,9 +1092,10 @@ function expQD(){
     headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},children:body}]});
   docx.Packer.toBlob(d).then(b=>{download(b,'Quyet_dinh_cong_khai_TTHC.docx');toast('Đã xuất Quyết định công khai (Word)')});
 }
-function bcaList(){ // chỉ các quyết định của Bộ đã import
-  const key=q=>{const d=String(q.ngay||'').match(/(\d{1,2})\s*(?:\/|tháng)\s*(\d{1,2})\s*(?:\/|năm)\s*(\d{4})/);return d?d[3]+d[2].padStart(2,'0')+d[1].padStart(2,'0'):'99999999'};
-  return [...S.qds].sort((a,b)=>key(a).localeCompare(key(b)));
+function cap1(t){ // chữ cái đầu viết hoa; chuỗi viết hoa toàn bộ thì đổi về dạng câu
+  let x=String(t??'').normalize('NFC').replace(/\s+/g,' ').trim();if(!x)return x;
+  if(/\p{L}/u.test(x)&&x===x.toUpperCase())x=x.toLowerCase().replace(/bộ công an/g,'Bộ Công an');
+  return x.charAt(0).toUpperCase()+x.slice(1);
 }
 async function expBCA(){
   const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle,PageOrientation,VerticalAlign,Header,PageNumber}=docx;
@@ -1102,9 +1106,9 @@ async function expBCA(){
   const head=new Table({width:{size:14000,type:WidthType.DXA},columnWidths:[5600,8400],borders:{...NB,insideHorizontal:nb,insideVertical:nb},rows:[new TableRow({children:[
     hc([P('BỘ CÔNG AN'),P('CÔNG AN TỈNH TUYÊN QUANG',{b:1}),P('',{s:4,rule:1,il:1600})],5600),
     hc([P('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{b:1}),P('Độc lập - Tự do - Hạnh phúc',{b:1,s:28}),P('',{s:4,rule:1,il:2700}),P('Tuyên Quang, ngày      tháng      năm '+new Date().getFullYear(),{i:1,s:28,before:120})],8400)]})]});
-  const W=[700,2700,1600,5500,2500,1000];
-  const row=(v,h)=>new TableRow({tableHeader:!!h,cantSplit:true,children:v.map((t,i)=>new TableCell({width:{size:W[i],type:WidthType.DXA},verticalAlign:VerticalAlign.CENTER,margins:{left:80,right:80},children:[P(t,{b:h,a:h||i===0||i===2?C:AlignmentType.LEFT})]}))});
-  const rows=[row(['STT','Số, ký hiệu','Ngày ban hành','Trích yếu nội dung','Lĩnh vực','Ghi chú'],1),...bcaList().map((o,i)=>row([i+1,o.so,fullDate(o.ngay),o.veViec,o.linhVuc,'']))];
+  const W=[850,2650,1600,5400,2500,1000],J=AlignmentType.JUSTIFIED;
+  const row=(v,h)=>new TableRow({tableHeader:!!h,cantSplit:true,children:v.map((t,i)=>new TableCell({width:{size:W[i],type:WidthType.DXA},verticalAlign:VerticalAlign.CENTER,margins:{left:80,right:80},margins:{top:70,bottom:70,left:110,right:110},children:[P(i>=3?cap1(t):t,{b:h,a:h||i<3?C:J,s:26})]}))});
+  const rows=[row(['STT','Số, ký hiệu','Ngày ban hành','Trích yếu nội dung','Lĩnh vực','Ghi chú'],1),...qdView().L.map(({q:o},i)=>row([i+1,o.so,fullDate(o.ngay),o.veViec,o.linhVuc,'']))];
   const d=new Document({sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
     headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},
     children:[head,P('DANH SÁCH',{b:1,s:28,before:240}),P('Các quyết định công bố thủ tục hành chính của Bộ trưởng Bộ Công an',{b:1,s:28}),P('',{s:4,rule:1,il:5200,after:240}),
