@@ -55,6 +55,17 @@ table{width:100%;border-collapse:collapse;background:#fff}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
 th{background:#e6efeb;font-size:12.5px;position:sticky;top:0}
 tr.g td{background:#eef5f2;font-weight:600}
+table.dmt{table-layout:fixed;min-width:820px;font-size:14px;line-height:1.5}
+table.dmt th,table.dmt td{padding:9px 10px;vertical-align:middle}
+table.dmt th{text-align:center;font-size:13px;text-transform:none;border-bottom:2px solid var(--g2)}
+table.dmt td.c,table.dmt th.c{text-align:center}
+table.dmt td.n{font-weight:500;word-break:break-word}
+table.dmt tr.g td{font-size:13px;letter-spacing:.2px;color:var(--g1);padding:7px 10px}
+table.dmt tr.g.cap td{background:var(--g1);color:#fff;font-size:14px;font-weight:700;padding:9px 10px}
+table.dmt .tag{margin:1px 2px 1px 0}
+table.dmt tbody tr:not(.g):nth-child(even) td{background:#fafcfb}
+table.dmt tr.click:hover td{background:#eef7f3}
+table.dmt .qrs{display:block;margin:0 auto 2px}
 tr.click{cursor:pointer}tr.click:hover td{background:#f5faf8}
 tr.bb td.n{text-decoration:line-through;color:var(--mut)}
 .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
@@ -311,11 +322,12 @@ function vDm(){
   const q=norm(window._q||'');
   const list=S.items.filter(pass).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd+' '+(x.ma||'')).includes(q));
   const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
-  let last='',h='';
+  let last='',lastCap='',h='',n=0;
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
-  list.forEach((x,i)=>{const g=(x.cap==='tinh'?'CẤP TỈNH':'CẤP XÃ')+' – '+x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)}</td></tr>`;last=g}
+  list.forEach((x,i)=>{n++;if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
+    const g=x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
-    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td>${i+1}</td><td class="n">${esc(x.ten)}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td>${esc(x.qd)}</td><td>${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td>${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td>${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
+    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
   return `<div class="row"><select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>
   <input id="q" placeholder="Tìm tên, lĩnh vực, số quyết định…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(1e4,1e4)" style="min-width:260px">
   <span class="mut">${list.length} TTHC</span><span class="sp"></span><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
@@ -323,7 +335,7 @@ function vDm(){
    <div class="mut" style="margin:6px 0">Mỗi dòng: <b>Mã TTHC</b> [Tab] <b>Tên thủ tục</b> [Tab] <b>Cấp</b> (tỉnh hoặc xã; có thể bỏ trống nếu tên chỉ có ở một cấp). Tên phải trùng tên trong danh mục (không phân biệt hoa thường, dấu).</div>
    <textarea id="mabulk" rows="6" placeholder="3.000276&#9;Khóa căn cước điện tử&#9;tỉnh"></textarea>
    <div class="row" style="margin-top:6px"><button class="b alt sm" onclick="previewMa()">Xem trước</button><button class="b sm" id="mabtn" onclick="applyMa()" disabled>Áp dụng</button></div><div id="mares"></div></details>
-  <div class="tw"><table><tr><th>#</th><th>Tên thủ tục</th><th>Số quyết định</th><th>Trạng thái</th><th>Văn bản thay đổi gần nhất</th><th>QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
+  <div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
 }
 
 /* ===== Hộp sửa một TTHC (thông tin + nội dung + chấp nhận → QR) ===== */
@@ -421,7 +433,7 @@ async function gem(parts,say){
   const key=localStorage.getItem('gemini_key')||'';if(!key)throw new AIErr('nokey','Chưa nhập Gemini API key','Vào tab Cài đặt, dán key rồi bấm Lưu.');
   const model=localStorage.getItem('gemini_model')||'gemini-2.5-flash';
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-  let temp=0;const mkBody=()=>JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:temp,maxOutputTokens:65536}});
+  let temp=0;const mkBody=()=>JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:temp,maxOutputTokens:65536,...(/2\.5-flash/.test(model)?{thinkingConfig:{thinkingBudget:0}}:{})}});
   let last;
   for(let a=0;a<3;a++){
     if(a){say&&say(`Thử lại lần ${a}/2 …`);await sleep(a*6000)}
@@ -575,8 +587,10 @@ async function runAI(){
 function fixCap(items){items.forEach(it=>{if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
 async function fetchContents(){
   const todo=R.rows.filter(r=>((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip');
-  let k=0;
-  for(const r of todo){k++;r.noiSt='run';r.noiErr=null;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đọc nội dung chi tiết ${k}/${todo.length}: ${esc(r.src.ten)}</div>`;render();await readOne(r)}
+  let k=0,done=0;const POOL=3; // đọc song song 3 TTHC một lúc
+  todo.forEach(r=>{r.noiSt='run';r.noiErr=null});render();
+  const worker=async()=>{while(k<todo.length){const r=todo[k++];await readOne(r);done++;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đã đọc nội dung ${done}/${todo.length} TTHC …</div>`;render()}};
+  await Promise.all(Array.from({length:Math.min(POOL,todo.length)},worker));
   R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
 }
 async function readOne(r){
