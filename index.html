@@ -255,7 +255,7 @@ nav button .s{display:none}
  body:has(#nav):not(.lg) header h1 svg{width:30px;height:30px}
  #usr{display:flex;align-items:center;gap:8px}#usr .av,#usr .un{display:none}
  .hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
- nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid!important;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--sub);border-top:1px solid var(--line);overflow:visible}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid!important;grid-template-columns:repeat(6,1fr);gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--sub);border-top:1px solid var(--line);overflow:visible}
  body.lg nav{display:none!important}
  nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:12px;font-size:11.5px;background:none;color:var(--mut);box-shadow:none;border:0}
  nav button svg{width:24px;height:24px}
@@ -344,6 +344,7 @@ function buildRows(S,res){
     if(r.act==='moi'&&r.val==='new'&&live.some(x=>!gone.has(x.id)&&((x.cap===r.cap&&same(x.ten,r.src.ten))||(r.src.ma_tthc&&x.ma===r.src.ma_tthc))))r.note='Lưu ý: danh mục đã có TTHC trùng tên hoặc trùng mã này (chưa bị bãi bỏ trong quyết định). Vẫn thêm mới theo quyết định của Bộ; có thể đổi phương án nếu cần.'});
   return rows;
 }
+const liveN=()=>{const l=S.items.filter(x=>x.status!=='bb');return {t:l.length,tinh:l.filter(x=>x.cap==='tinh').length,xa:l.filter(x=>x.cap==='xa').length}};
 function counts(S){
   const live=S.items.filter(x=>x.status!=='bb');
   const c=(f)=>S.items.filter(f).length;
@@ -513,6 +514,7 @@ function acceptVersion(x,note){ // “Chấp nhận”: chốt nội dung hiện
 const TABS=[['tong','Tổng quan','Tổng quan','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],
 ['dm','Danh mục','Danh mục','<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>'],
 ['imp','Import quyết định','Import','<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/>'],
+['ls','Lịch sử','Lịch sử','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
 ['xuat','Xuất văn bản','Xuất VB','<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/>'],
 ['cd','Cài đặt','Cài đặt','<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']];
 function render(){
@@ -522,7 +524,7 @@ function render(){
   $('#nav').innerHTML=TABS.map(([k,v,sh,ic])=>`<button class="${k===TAB?'on':''}" onclick="TAB='${k}';render()"><svg viewBox="0 0 24 24">${ic}</svg><span class="l">${v}</span><span class="s">${sh}</span></button>`).join('');
   $('#sub').textContent='';
   $('#usr').innerHTML=USER?`<span class="av">${esc((USER.email||'?')[0].toUpperCase())}</span><span class="un">${esc((USER.email||'').replace('@tthc.local',''))}</span><button onclick="auth.signOut()">Đăng xuất</button>`:'';
-  $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,xuat:vXuat,cd:vCd})[TAB]();
+  $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,ls:vLs,xuat:vXuat,cd:vCd})[TAB]();
   hydrate();
 }
 const tagOf=x=>x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
@@ -544,7 +546,7 @@ function setTheme(k){try{localStorage.setItem('theme',k);if(!LIGHT.includes(k))l
 function toggleMode(){let d='mint';try{d=localStorage.getItem('theme_dark')||'mint'}catch(e){}setTheme(LIGHT.includes(curTheme())?d:'light')}
 let DEFERRED=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFERRED=e});
 async function installApp(){if(DEFERRED){DEFERRED.prompt();try{const r=await DEFERRED.userChoice;if(r.outcome==='accepted')toast('Đã cài ứng dụng')}catch(e){}DEFERRED=null}else if(TAB!=='cd'){TAB='cd';render();setTimeout(()=>{const e=$('#inst');e&&e.scrollIntoView({behavior:'smooth'})},60)}else toast('Làm theo hướng dẫn bên dưới để cài ứng dụng')}
-const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành và các thay đổi chưa công khai'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
+const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành và các thay đổi chưa công khai'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],ls:['Lịch sử','Các lần import: nội dung thay đổi và số lượng TTHC trước, sau'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
 const phHtml=()=>{const [t,d]=PH[TAB]||['',''];return `<div class="ph"><div><h2>${t}</h2><p>${d}</p></div><div class="ib"><button title="Đổi sáng / tối" onclick="toggleMode()"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button title="Cài ứng dụng ra màn hình" onclick="installApp()"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 8v6m0 0-3-3m3 3 3-3"/></svg></button></div></div>`};
 (function(){try{const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#2de6c8" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 6h25l11 11v41H14z"/><path d="M39 6v11h11"/><path d="M22 28h18M22 37h12"/><circle cx="44" cy="46" r="11" fill="#04241d"/><path d="m38.5 46 4 4 7-8"/></svg>';const img=new Image();img.onload=()=>{const mk=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#04241d';x.fillRect(0,0,n,n);x.drawImage(img,n*.14,n*.14,n*.72,n*.72);return c.toDataURL('image/png')};const i1=mk(192),i2=mk(512);const base=location.href.split('#')[0];const man={name:'Phần mềm Quản lý thủ tục hành chính',short_name:'QL TTHC',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#04241d',theme_color:'#04241d',icons:[{src:i1,sizes:'192x192',type:'image/png'},{src:i2,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href=i1;document.head.appendChild(a)};img.src='data:image/svg+xml,'+encodeURIComponent(svg);if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})();
 async function doLogin(){
@@ -556,6 +558,70 @@ async function doLogin(){
 }
 
 /* ===== Tổng quan ===== */
+/* ===== Tổng quan: quyết định đã import xếp theo thời gian, lọc tuần / tháng / năm / tùy chọn ===== */
+let QF={m:'all',d:'',mo:'',y:'',from:'',to:'',o:'asc'}; // m: all|tuan|thang|nam|tuychon; o: asc (cũ → mới) | desc
+const qdIso=q=>isoDate(q.ngay); // ngày ban hành dạng yyyy-mm-dd, rỗng nếu thiếu
+const isoOf=t=>t.toISOString().slice(0,10);
+function qRange(){ // khoảng [từ, đến] (yyyy-mm-dd) đang chọn; null = không lọc
+  if(QF.m==='tuan'&&QF.d){const [y,m,d]=QF.d.split('-').map(Number),t=new Date(Date.UTC(y,m-1,d)),a=new Date(+t-((t.getUTCDay()+6)%7)*864e5);return [isoOf(a),isoOf(new Date(+a+6*864e5))]}
+  if(QF.m==='thang'&&/^\d{4}$/.test(QF.y)&&QF.mo){const mm=String(QF.mo).padStart(2,'0');return [`${QF.y}-${mm}-01`,`${QF.y}-${mm}-${String(new Date(Date.UTC(+QF.y,+QF.mo,0)).getUTCDate()).padStart(2,'0')}`]}
+  if(QF.m==='nam'&&/^\d{4}$/.test(QF.y))return [QF.y+'-01-01',QF.y+'-12-31'];
+  if(QF.m==='tuychon'&&(QF.from||QF.to))return [QF.from||'0000-00-00',QF.to||'9999-99-99'];
+  return null;
+}
+function setQM(v){ // đổi kiểu lọc; mặc định lấy mốc của quyết định mới nhất để không ra danh sách trống
+  QF.m=v;const ks=S.qds.map(qdIso).filter(Boolean).sort(),ref=ks.length?ks[ks.length-1]:isoOf(new Date());
+  if(!QF.d)QF.d=ref;if(!QF.mo)QF.mo=+ref.slice(5,7);if(!QF.y)QF.y=ref.slice(0,4);render();
+}
+function qf(k,v){QF[k]=v;render()}
+function qdBox(){
+  const rg=qRange(),dm=x=>fromIso(x);
+  let L=S.qds.map((q,i)=>({q,i,k:qdIso(q)}));
+  const noDate=L.filter(z=>!z.k).length;
+  if(rg)L=L.filter(z=>z.k&&z.k>=rg[0]&&z.k<=rg[1]);
+  const sg=QF.o==='desc'?-1:1;
+  L.sort((a,b)=>(!a.k||!b.k)?(!a.k-!b.k||a.i-b.i):((a.k<b.k?-1:a.k>b.k?1:a.i-b.i)*sg));
+  const opt=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
+  const ctl={all:'',
+    tuan:`<input type="date" value="${esc(QF.d)}" onchange="qf('d',this.value)" title="Chọn một ngày bất kỳ trong tuần">${rg?`<span class="mut">Tuần ${dm(rg[0])} – ${dm(rg[1])} (thứ Hai – Chủ nhật)</span>`:''}`,
+    thang:`<select onchange="qf('mo',this.value)">${Array.from({length:12},(_,j)=>opt(String(j+1),'Tháng '+(j+1),String(QF.mo))).join('')}</select><input type="number" min="2000" max="2100" placeholder="Năm" value="${esc(QF.y)}" onchange="qf('y',this.value)">`,
+    nam:`<input type="number" min="2000" max="2100" placeholder="Năm" value="${esc(QF.y)}" onchange="qf('y',this.value)">`,
+    tuychon:`<input type="date" value="${esc(QF.from)}" onchange="qf('from',this.value)" title="Từ ngày"><span class="mut">đến</span><input type="date" value="${esc(QF.to)}" onchange="qf('to',this.value)" title="Đến ngày">`}[QF.m];
+  const list=L.map(({q,i})=>`<div class="hist">• <b>${esc(qdText(q.so,fullDate(q.ngay)))}</b> – ${esc(q.veViec||'')}${fullDate(q.ngay)?'':' <span class="tag wait">Thiếu ngày ban hành</span>'} <details style="display:inline-block"><summary class="mut">Sửa ngày</summary><input type="date" value="${isoDate(q.ngay)}"> <button class="b sm" onclick="setNgayQd(${i},this.previousElementSibling.value)">Lưu</button></details></div>`).join('');
+  return `<div class="box"><h3>Quyết định của Bộ đã import (${rg?L.length+'/':''}${S.qds.length})</h3>${S.qds.length?`
+   <div class="row"><select onchange="setQM(this.value)">${opt('all','Tất cả thời gian',QF.m)}${opt('tuan','Theo tuần',QF.m)}${opt('thang','Theo tháng',QF.m)}${opt('nam','Theo năm',QF.m)}${opt('tuychon','Mốc tùy chọn',QF.m)}</select>${ctl}<select onchange="qf('o',this.value)" title="Thứ tự theo ngày ban hành">${opt('asc','Cũ → mới (trước, sau)',QF.o)}${opt('desc','Mới → cũ',QF.o)}</select></div>
+   ${list||'<span class="mut">Không có quyết định nào trong khoảng thời gian này.</span>'}${rg&&noDate?`<div class="mut" style="margin-top:6px">${noDate} quyết định thiếu ngày ban hành nên không xếp được vào khoảng thời gian (bỏ lọc để xem và bổ sung ngày).</div>`:''}`:'<span class="mut">Chưa có.</span>'}</div>`;
+}
+
+/* ===== Tab Lịch sử: danh mục gốc rồi từng lần import ===== */
+const qdHas=(txt,so)=>new RegExp('(?<![0-9])'+so.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![-A-Z0-9])').test(String(txt||''));
+function histList(){
+  const base={t:SEED.items.length,tinh:SEED.items.filter(x=>x.cap==='tinh').length,xa:SEED.items.filter(x=>x.cap==='xa').length};
+  const out=[{kind:'goc',sau:base}],act={'Thêm mới':'moi','Sửa đổi, bổ sung':'sua','Bãi bỏ':'bb'},fresh=[];let cur=base;
+  S.qds.forEach(q=>{
+    if((q.imps||[]).length){q.imps.forEach(m=>fresh.push({kind:'imp',q,...m}));return}
+    // Quyết định import trước khi có tab này: tính lại từ lịch sử của từng TTHC (không có giờ import)
+    const ds=[];S.items.forEach(x=>(x.ls||[]).forEach(h=>{const a=act[h.act];if(a&&qdHas(h.qd,q.so))ds.push({a,c:x.cap,t:x.ten})}));
+    const n=(a,c)=>ds.filter(d=>d.a===a&&(!c||d.c===c)).length,d=c=>n('moi',c)-n('bb',c);
+    const sau={t:cur.t+d(),tinh:cur.tinh+d('tinh'),xa:cur.xa+d('xa')};
+    out.push({kind:'imp',q,cu:true,moi:n('moi'),sua:n('sua'),bb:n('bb'),truoc:cur,sau,ds});cur=sau;
+  });
+  fresh.sort((a,b)=>a.at-b.at);return out.concat(fresh);
+}
+function vLs(){
+  const L=histList(),cnt=a=>`<b>${a.t}</b> <span class="mut">(tỉnh ${a.tinh} • xã ${a.xa})</span>`,tg={moi:['moi','Mới'],sua:['sua','Sửa đổi'],bb:['bb','Bãi bỏ']};
+  let n=0;
+  const cards=L.map(h=>{
+    if(h.kind==='goc')return `<div class="box"><h3>Lần đầu – Danh mục gốc</h3><div class="mut">Danh mục nạp từ file Excel ban đầu, chưa áp dụng quyết định nào của Bộ.</div><div style="margin-top:6px">Số TTHC hiện hành: ${cnt(h.sau)}</div></div>`;
+    n++;const q=h.q,when=h.at?`Import lúc ${esc(new Date(h.at).toLocaleString('vi-VN'))}${h.by?' • '+esc(h.by):''}`:'Không rõ thời điểm import (thực hiện trước khi có tab này; số liệu tính lại từ lịch sử từng thủ tục)';
+    const det=h.ds.length?`<details style="margin-top:8px"><summary class="mut">Chi tiết ${h.ds.length} thủ tục</summary>${['moi','sua','bb'].map(a=>h.ds.filter(d=>d.a===a).map(d=>`<div class="hist"><span class="tag ${tg[a][0]}">${tg[a][1]}</span> ${d.c==='tinh'?'Tỉnh':'Xã'} – ${esc(d.t)}</div>`).join('')).join('')}</details>`:'';
+    return `<div class="box"><h3>Lần import ${n}: ${esc(qdText(q.so,fullDate(q.ngay)))}</h3><div>${esc(q.veViec||'')}</div><div class="mut">${when}</div>
+     <div style="margin:8px 0"><span class="tag moi">Mới ${h.moi}</span> <span class="tag sua">Sửa đổi ${h.sua}</span> <span class="tag bb">Bãi bỏ ${h.bb}</span></div>
+     <div>Số TTHC hiện hành: trước ${cnt(h.truoc)} → sau ${cnt(h.sau)}</div>${det}</div>`;
+  }).join('');
+  return cards+(L.length===1?'<div class="mut">Chưa có lần import nào. Mỗi lần bấm “Áp dụng” ở tab Import sẽ được ghi lại tại đây.</div>':'');
+}
+
 function vTong(){
   const c=counts(S);
   const nc=S.items.filter(x=>x.status!=='bb'&&ndEmpty(x.noiDung)).length,wait=S.items.filter(x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)).length;
@@ -565,7 +631,7 @@ function vTong(){
    <div class="stat sua" onclick="TAB='dm';FILTER='sua';render()"><b>${c.sua}</b><span>Sửa đổi, bổ sung</span></div>
    <div class="stat bb" onclick="TAB='dm';FILTER='bb';render()"><b>${c.bb}</b><span>Bãi bỏ</span></div></div>
   <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
-  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map((q,i)=>`<div class="hist">• <b>${esc(qdText(q.so,fullDate(q.ngay)))}</b> – ${esc(q.veViec||'')}${fullDate(q.ngay)?'':' <span class="tag wait">Thiếu ngày ban hành</span>'} <details style="display:inline-block"><summary class="mut">Sửa ngày</summary><input type="date" value="${isoDate(q.ngay)}"> <button class="b sm" onclick="setNgayQd(${i},this.previousElementSibling.value)">Lưu</button></details></div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
+  ${qdBox()}`;
 }
 function vDot(){
   const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
@@ -947,21 +1013,22 @@ async function applyR(){
   finally{SNAP_BUSY=false}
   if(R!==cur)return;
   const {res,rows}=cur;
-  const so=qdText(res.so_qd,res.ngay);let nM=0,nS=0,nB=0;
+  const so=qdText(res.so_qd,res.ngay);let nM=0,nS=0,nB=0;const ds=[],b4=liveN();
   const hist=(x,act)=>x.ls.push({qd:so,act});
   rows.forEach(r=>{
     if(r.val==='skip'||r.val===''||(r.cap==='trung_uong'&&r.act!=='sua_doi'))return;const it=r.src;
-    if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;return}
+    if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;ds.push({a:'bb',c:x.cap,t:x.ten});return}
     if(r.val==='new'){
       const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
       const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:cleanLv(it.linh_vuc||res.linh_vuc)||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[]};
-      hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;return}
+      hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;ds.push({a:'moi',c:x.cap,t:x.ten});return}
     const x=S.items.find(i=>i.id===r.val);if(!x)return;
     x.qd=so;if(it.ma_tthc)x.ma=it.ma_tthc;
     if(r.nd&&!ndEmpty(r.nd)){x.noiDung=x.noiDung||{};NDF.forEach(([k])=>{if((r.nd[k]||'').trim())x.noiDung[k]=r.nd[k]})}
-    if(x.tt!=='moi')x.tt='sua';hist(x,'Sửa đổi, bổ sung');nS++;
+    if(x.tt!=='moi')x.tt='sua';hist(x,'Sửa đổi, bổ sung');nS++;ds.push({a:'sua',c:x.cap,t:x.ten});
   });
-  if(!S.qds.some(q=>q.so===res.so_qd))S.qds.push({so:res.so_qd,ngay:res.ngay,veViec:res.ve_viec,linhVuc:res.linh_vuc});
+  let qd=S.qds.find(q=>q.so===res.so_qd);if(!qd){qd={so:res.so_qd,ngay:res.ngay,veViec:res.ve_viec,linhVuc:res.linh_vuc};S.qds.push(qd)}
+  (qd.imps=qd.imps||[]).push({at:Date.now(),by:USER?(USER.email||'').replace('@tthc.local',''):'',moi:nM,sua:nS,bb:nB,truoc:b4,sau:liveN(),ds}); // nhật ký lần import này (hiện ở tab Lịch sử)
   const line=`Căn cứ ${qdText(res.so_qd,res.ngay)} của Bộ trưởng Bộ Công an ${(res.ve_viec||'').replace(/^V\/?v\s*/i,'về việc ').replace(/^Về việc/,'về việc')};`;
   const ls=S.cfg.canCu.split('\n');if(!ls.some(l=>l.includes(res.so_qd))){const k=ls.findIndex(l=>/^Xét đề nghị/.test(l));k<0?ls.push(line):ls.splice(k,0,line);S.cfg.canCu=ls.join('\n')}
   save();R=null;TAB='dm';FILTER='wait';render();toast(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận”: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`,'ok',9000);
