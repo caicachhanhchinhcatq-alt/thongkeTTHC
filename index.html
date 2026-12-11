@@ -197,21 +197,73 @@ body.lg #app{width:100%}
 .login input{width:100%;height:46px;text-align:center;margin:0 0 10px;border-radius:10px;font-size:15px}
 .login button.b{width:100%;height:46px;font-size:15px;margin-top:4px}
 .login .row{margin:0}.login details{text-align:left}
-:root,html[data-theme=mint]{--bg:#04241d;--glow:#0b5a4a;--card:#08382e;--ink:#e4f4ee;--mut:#8db8ab;--line:#14594b;--ac:#2de6c8;--on:#04241d;--th:#0b4a3d;--gr:#0a4136;--hov:#0d4a3d;--alt:#07322a;--capbg:#0f6b58;--sub:#062e26;--hl:#bff5e8;--code:#021a14;--g1:#2de6c8;--g2:#2de6c8;--acc:#2de6c8;--warn:#4a3d12;--sh:0 4px 18px #0006;color-scheme:dark}
-html[data-theme=blue]{--bg:#061a2e;--glow:#0d4a7a;--card:#0b2e4d;--ink:#e6f1fb;--mut:#8fb2d1;--line:#1a4f7d;--ac:#4da3ff;--on:#041525;--th:#0f3d66;--gr:#0d3558;--hov:#12466f;--alt:#092841;--capbg:#17598f;--sub:#082640;--hl:#cfe6ff;--code:#04121f;--g1:#4da3ff;--g2:#4da3ff;--acc:#4da3ff}
-html[data-theme=violet]{--bg:#140d2b;--glow:#3b2a7a;--card:#241848;--ink:#efe9fb;--mut:#b2a4d6;--line:#463483;--ac:#b79cff;--on:#150d2c;--th:#35266b;--gr:#2d2060;--hov:#3c2c78;--alt:#1e153f;--capbg:#5a42a8;--sub:#1b1239;--hl:#e3d8ff;--code:#0e081f;--g1:#b79cff;--g2:#b79cff;--acc:#b79cff}
-html[data-theme=light]{--bg:#eef4f2;--glow:#dcebe6;--card:#ffffff;--ink:#12251f;--mut:#5d716a;--line:#d3e0db;--ac:#0f7a5f;--on:#ffffff;--th:#e3efea;--gr:#eaf3ef;--hov:#eef7f3;--alt:#f8fbfa;--capbg:#0f7a5f;--sub:#f2f8f6;--hl:#0b3d2e;--code:#0b2a20;--g1:#0b3d2e;--g2:#0f7a5f;--acc:#0f7a5f;--warn:#fff4d6;--sh:0 1px 2px #0b3d2e14,0 6px 20px #0b3d2e0f;color-scheme:light}
-html[data-theme=light] body::before{opacity:.35}
-html[data-theme=light] .warn,html[data-theme=light] .q.need{background:#fff4d6;color:#5a4300;border-color:#e6c25a}
-html[data-theme=light] .err{background:#fde8e6;color:#7a1f18;border-color:#e3a59d}
-html[data-theme=light] .err pre{background:#fff;color:#7a1f18}
-html[data-theme=light] header{background:#ffffffd9}
-html[data-theme=light] .toast{background:#fff}
+:root{color-scheme:dark;--warn:#4a3d12;--sh:0 4px 18px #0006;--glow:color-mix(in srgb,var(--ac) 22%,var(--bg));--sub:color-mix(in srgb,var(--card) 55%,var(--bg));--th:color-mix(in srgb,var(--ac) 16%,var(--card));--gr:color-mix(in srgb,var(--ac) 11%,var(--card));--hov:color-mix(in srgb,var(--ac) 14%,var(--card));--alt:color-mix(in srgb,var(--ac) 5%,var(--card));--capbg:color-mix(in srgb,var(--ac) 38%,var(--card));--hl:color-mix(in srgb,var(--ac) 40%,var(--ink));--code:color-mix(in srgb,var(--bg) 60%,#000);--g1:var(--ac);--g2:var(--ac);--acc:var(--ac)}
+:root,html[data-theme=mint]{--bg:#04241d;--card:#08382e;--ink:#e4f4ee;--mut:#8db8ab;--line:#14594b;--ac:#2de6c8;--on:#04241d}
+html[data-theme=blue]{--bg:#050b1e;--card:#0a1633;--ink:#e8efff;--mut:#8da2c8;--line:#1b3263;--ac:#3da5ff;--on:#031024}
+html[data-theme=violet]{--bg:#140d2b;--card:#241848;--ink:#efe9fb;--mut:#b2a4d6;--line:#463483;--ac:#b79cff;--on:#150d2c}
+html[data-theme=rose]{--bg:#240a12;--card:#3a1220;--ink:#fdeaf0;--mut:#d09aae;--line:#6a2740;--ac:#ff6f91;--on:#2a0813}
+html[data-theme=amber]{--bg:#211604;--card:#35240a;--ink:#fff3dc;--mut:#cdb27d;--line:#6a4a14;--ac:#ffb43a;--on:#231604}
+html[data-theme=forest]{--bg:#0a1f10;--card:#12361d;--ink:#e6f6e9;--mut:#93bb9c;--line:#25593a;--ac:#7ddc8c;--on:#08210f}
+html[data-theme=slate]{--bg:#0f172a;--card:#1b2740;--ink:#e8eef9;--mut:#94a3bd;--line:#2f4163;--ac:#7dd3fc;--on:#08202e}
+html[data-theme=light]{--bg:#eef4f2;--card:#ffffff;--ink:#12251f;--mut:#5d716a;--line:#d3e0db;--ac:#0f7a5f;--on:#ffffff}
+html[data-theme=skyl]{--bg:#eef3fb;--card:#ffffff;--ink:#14223a;--mut:#5a6b88;--line:#d3ddf0;--ac:#1d6fe0;--on:#ffffff}
+html[data-theme=sand]{--bg:#f7f1e8;--card:#fffdf9;--ink:#2a2118;--mut:#7a6a58;--line:#e6d9c6;--ac:#b7620b;--on:#ffffff}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]){color-scheme:light;--warn:#fff4d6;--sh:0 1px 2px #0b2a3d14,0 6px 20px #0b2a3d0f;--capbg:var(--ac);--hl:color-mix(in srgb,var(--ac) 55%,var(--ink));--g1:color-mix(in srgb,var(--ac) 55%,var(--ink));--code:#10222d}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) body::before{opacity:.3}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) .warn,html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) .q.need{background:#fff4d6;color:#5a4300;border-color:#e6c25a}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) .err{background:#fde8e6;color:#7a1f18;border-color:#e3a59d}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) .err pre{background:#fff;color:#7a1f18}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) .toast{background:#fff}
+html:is([data-theme=light],[data-theme=skyl],[data-theme=sand]) body{background:radial-gradient(ellipse at 50% 0,var(--glow) 0,var(--bg) 62%) fixed,var(--bg)}
 .tsw{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .tsw button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .tsw button.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--ac)}
-.tsw.mini{justify-content:center;margin-top:16px}.tsw.mini button{width:22px;height:22px}
+.tsw.chips button{width:auto;height:auto;border-radius:12px;padding:8px 12px;display:inline-flex;gap:8px;align-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;font-size:13.5px}.tsw.chips button i{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none}.tsw.chips button.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.tsw.mini{justify-content:center;margin-top:16px;gap:8px}.tsw.mini button{width:22px;height:22px}
 header h1{display:flex;align-items:center;gap:8px}header h1 svg{width:26px;height:26px;flex:none}
+
+/* ===== Bố cục mới (vòng 29): PC = thanh bên; điện thoại = tab dưới ===== */
+nav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+nav button .s{display:none}
+#usr .av{width:34px;height:34px;border-radius:50%;background:var(--ac);color:var(--on);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+#usr .un{color:var(--ink);font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis}
+#sub{display:none}
+#usr:empty{display:none!important}
+@media(min-width:900px){
+ body:has(#nav):not(.lg) header{display:contents}
+ body:has(#nav):not(.lg) .hd{position:fixed;top:0;left:268px;right:0;height:84px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 32px;background:color-mix(in srgb,var(--ac) 9%,var(--bg));border-bottom:1px solid var(--line)}
+ body:has(#nav):not(.lg) header h1{color:var(--ink);text-transform:none;letter-spacing:0;font-size:18px;line-height:1.3;gap:14px;margin:0}
+ body:has(#nav):not(.lg) header h1 svg{width:48px;height:48px;padding:9px;background:var(--card);border:1px solid var(--line);border-radius:13px}
+ body:has(#nav):not(.lg) #usr{display:flex;align-items:center;gap:10px}
+ body:has(#nav):not(.lg) #usr .un{flex:none}
+ body:has(#nav):not(.lg) nav{position:fixed;left:0;top:0;bottom:0;width:268px;z-index:31;display:flex;flex-direction:column;flex-wrap:nowrap;gap:6px;padding:24px 16px;background:var(--sub);border-right:1px solid var(--line);overflow:auto}
+ body:has(#nav):not(.lg) nav button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 16px;border-radius:12px;font-size:16px;background:none;color:var(--mut);box-shadow:none}
+ body:has(#nav):not(.lg) nav button svg{width:22px;height:22px}
+ body:has(#nav):not(.lg) nav button:hover{background:color-mix(in srgb,var(--ac) 10%,transparent);color:var(--ink)}
+ body:has(#nav):not(.lg) nav button.on{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);font-weight:700;box-shadow:inset 4px 0 0 var(--ac)}
+ body:has(#nav):not(.lg) main{margin:84px 0 0 268px;max-width:none;padding:30px clamp(24px,4vw,56px) 40px}
+ body:has(#nav):not(.lg) #foot{margin:0 0 0 268px;max-width:none}
+}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 22px}
+.ph h2{margin:0;font-size:32px;letter-spacing:-.4px;color:var(--ink)}.ph p{margin:4px 0 0;color:var(--mut)}
+.ph .ib{display:flex;gap:10px}.ph .ib button{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--ac);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.ph .ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:899px){.ph{display:none}}
+@media(max-width:899px){
+ body:has(#nav):not(.lg) header{padding:10px 14px;backdrop-filter:none;background:var(--bg);position:sticky;top:0;z-index:30}
+ body:has(#nav):not(.lg) header h1{font-size:13.5px;line-height:1.25}
+ body:has(#nav):not(.lg) header h1 svg{width:30px;height:30px}
+ #usr{display:flex;align-items:center;gap:8px}#usr .av,#usr .un{display:none}
+ .hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid!important;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--sub);border-top:1px solid var(--line);overflow:visible}
+ body.lg nav{display:none!important}
+ nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:12px;font-size:11.5px;background:none;color:var(--mut);box-shadow:none;border:0}
+ nav button svg{width:24px;height:24px}
+ nav button .l{display:none}nav button .s{display:inline}
+ nav button.on{background:color-mix(in srgb,var(--ac) 15%,transparent);color:var(--ac);box-shadow:none;font-weight:700}
+ body:has(#nav):not(.lg) main{padding-bottom:96px}
+ body:has(#nav):not(.lg) #foot{padding-bottom:90px}
+}
 </style>
 </head>
 <body>
@@ -371,15 +423,19 @@ function acceptVersion(x,note){ // “Chấp nhận”: chốt nội dung hiện
 }
 
 /* ===== Khung giao diện ===== */
-const TABS=[['tong','Tổng quan'],['dm','Danh mục'],['imp','Import quyết định'],['xuat','Xuất văn bản'],['cd','Cài đặt']];
+const TABS=[['tong','Tổng quan','Tổng quan','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],
+['dm','Danh mục','Danh mục','<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>'],
+['imp','Import quyết định','Import','<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/>'],
+['xuat','Xuất văn bản','Xuất VB','<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/>'],
+['cd','Cài đặt','Cài đặt','<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']];
 function render(){
   if(db&&!USER){return renderLogin()}
   document.body.classList.remove('lg');
   $('#nav').style.display='';
-  $('#nav').innerHTML=TABS.map(([k,v])=>`<button class="${k===TAB?'on':''}" onclick="TAB='${k}';render()">${v}</button>`).join('');
-  const c=counts(S);$('#sub').textContent=`Hiện hành ${c.hh} TTHC (cấp tỉnh ${c.tinh.hh}, cấp xã ${c.xa.hh}) • ${db?'đồng bộ Firebase':'chế độ cục bộ (chưa cấu hình Firebase)'}`;
-  $('#usr').innerHTML=USER?`<span class="mut" style="color:#a9d8c9">${esc((USER.email||'').replace('@tthc.local',''))}</span> <button onclick="auth.signOut()">Đăng xuất</button>`:'';
-  $('#app').innerHTML=({tong:vTong,dm:vDm,imp:vImp,xuat:vXuat,cd:vCd})[TAB]();
+  $('#nav').innerHTML=TABS.map(([k,v,sh,ic])=>`<button class="${k===TAB?'on':''}" onclick="TAB='${k}';render()"><svg viewBox="0 0 24 24">${ic}</svg><span class="l">${v}</span><span class="s">${sh}</span></button>`).join('');
+  $('#sub').textContent='';
+  $('#usr').innerHTML=USER?`<span class="av">${esc((USER.email||'?')[0].toUpperCase())}</span><span class="un">${esc((USER.email||'').replace('@tthc.local',''))}</span><button onclick="auth.signOut()">Đăng xuất</button>`:'';
+  $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,xuat:vXuat,cd:vCd})[TAB]();
   hydrate();
 }
 const tagOf=x=>x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
@@ -393,10 +449,17 @@ function renderLogin(msg){
   <input id="lu" autocomplete="username" placeholder="Tên đăng nhập"><input id="lp" type="password" autocomplete="current-password" placeholder="Mật khẩu" onkeydown="if(event.key==='Enter')doLogin()">
   <button class="b" onclick="doLogin()">Đăng nhập</button>${themeSw(true)}</div>`;
 }
-const THEMES=[['mint','Xanh bạc hà (tối)','#2de6c8'],['blue','Xanh dương (tối)','#4da3ff'],['violet','Tím (tối)','#b79cff'],['light','Sáng','#0f7a5f']];
+const THEMES=[["mint", "Xanh bạc hà", "#2de6c8"], ["blue", "Xanh VNeID", "#3da5ff"], ["violet", "Tím", "#b79cff"], ["rose", "Hồng", "#ff6f91"], ["amber", "Hổ phách", "#ffb43a"], ["forest", "Xanh rừng", "#7ddc8c"], ["slate", "Xám đá", "#7dd3fc"], ["light", "Sáng – lá", "#0f7a5f"], ["skyl", "Sáng – trời", "#1d6fe0"], ["sand", "Sáng – cát", "#b7620b"]];
+const LIGHT=['light','skyl','sand'];
 const curTheme=()=>{try{return localStorage.getItem('theme')||'mint'}catch(e){return 'mint'}};
-const themeSw=mini=>`<div class="tsw${mini?' mini':''}">${THEMES.map(([k,t,c])=>`<button type="button" class="${curTheme()===k?'on':''}" title="${t}" style="background:${k==='light'?'linear-gradient(135deg,#fff 50%,'+c+' 50%)':c}" onclick="setTheme('${k}')"></button>`).join('')}</div>`;
-function setTheme(k){try{localStorage.setItem('theme',k)}catch(e){}document.documentElement.dataset.theme=k;render()}
+const themeSw=mini=>`<div class="tsw${mini?' mini':' chips'}">${THEMES.map(([k,t,c])=>mini?`<button type="button" class="${curTheme()===k?'on':''}" title="${t}" style="background:${c}" onclick="setTheme('${k}')"></button>`:`<button type="button" class="${curTheme()===k?'on':''}" onclick="setTheme('${k}')"><i style="background:${c}"></i>${t}</button>`).join('')}</div>`;
+function setTheme(k){try{localStorage.setItem('theme',k);if(!LIGHT.includes(k))localStorage.setItem('theme_dark',k)}catch(e){}document.documentElement.dataset.theme=k;render()}
+function toggleMode(){let d='mint';try{d=localStorage.getItem('theme_dark')||'mint'}catch(e){}setTheme(LIGHT.includes(curTheme())?d:'light')}
+let DEFERRED=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFERRED=e});
+async function installApp(){if(DEFERRED){DEFERRED.prompt();try{const r=await DEFERRED.userChoice;if(r.outcome==='accepted')toast('Đã cài ứng dụng')}catch(e){}DEFERRED=null}else if(TAB!=='cd'){TAB='cd';render();setTimeout(()=>{const e=$('#inst');e&&e.scrollIntoView({behavior:'smooth'})},60)}else toast('Làm theo hướng dẫn bên dưới để cài ứng dụng')}
+const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành và các thay đổi chưa công khai'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
+const phHtml=()=>{const [t,d]=PH[TAB]||['',''];return `<div class="ph"><div><h2>${t}</h2><p>${d}</p></div><div class="ib"><button title="Đổi sáng / tối" onclick="toggleMode()"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button title="Cài ứng dụng ra màn hình" onclick="installApp()"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 8v6m0 0-3-3m3 3 3-3"/></svg></button></div></div>`};
+(function(){try{const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#2de6c8" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 6h25l11 11v41H14z"/><path d="M39 6v11h11"/><path d="M22 28h18M22 37h12"/><circle cx="44" cy="46" r="11" fill="#04241d"/><path d="m38.5 46 4 4 7-8"/></svg>';const img=new Image();img.onload=()=>{const mk=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#04241d';x.fillRect(0,0,n,n);x.drawImage(img,n*.14,n*.14,n*.72,n*.72);return c.toDataURL('image/png')};const i1=mk(192),i2=mk(512);const base=location.href.split('#')[0];const man={name:'Phần mềm Quản lý thủ tục hành chính',short_name:'QL TTHC',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#04241d',theme_color:'#04241d',icons:[{src:i1,sizes:'192x192',type:'image/png'},{src:i2,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href=i1;document.head.appendChild(a)};img.src='data:image/svg+xml,'+encodeURIComponent(svg);if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})();
 async function doLogin(){
   let u=$('#lu').value.trim(),p=$('#lp').value;if(!u||!p){renderLogin('Nhập tên đăng nhập và mật khẩu');return}
   const email=u.includes('@')?u:u.toLowerCase().replace(/\s+/g,'')+'@tthc.local';
@@ -954,7 +1017,8 @@ function dlFbFile(){
   download(new Blob([txt],{type:'text/javascript'}),'firebase-config.js');toast('Đã tạo file firebase-config.js – đưa lên GitHub cùng thư mục với index.html');
 }
 function vCd(){
-  return `<div class="box"><h3>Giao diện</h3><div class="mut" style="margin-bottom:8px">Chọn chủ đề màu (áp dụng cả màn hình đăng nhập, lưu trên trình duyệt này).</div>${themeSw(false)}</div>
+  return `<div class="box"><h3>Giao diện</h3><div class="mut" style="margin-bottom:10px">Chọn 1 trong 10 phong cách màu (áp dụng cả màn hình đăng nhập, lưu trên trình duyệt này).</div>${themeSw(false)}</div>
+  <div class="box" id="inst"><h3>Cài ứng dụng ra màn hình</h3><div class="row"><button class="b" onclick="installApp()">Cài ứng dụng</button></div><div class="mut" style="margin-top:8px">• <b>Máy tính (Chrome/Edge):</b> bấm nút trên, hoặc biểu tượng cài đặt ở cuối thanh địa chỉ.<br>• <b>Android (Chrome):</b> menu ⋮ → “Cài đặt ứng dụng” / “Thêm vào màn hình chính”.<br>• <b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào Màn hình chính”.<br>Cần mở bằng địa chỉ https (GitHub Pages). Muốn cài như app thật thì để file <code>sw.js</code> cạnh <code>index.html</code>.</div></div>
   <div class="box"><h3>Gemini (đọc quyết định)</h3><div class="row"><input type="password" id="gk" placeholder="Gemini API key" value="${esc(localStorage.getItem('gemini_key')||'')}" style="min-width:300px"><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="localStorage.setItem('gemini_key',$('#gk').value.trim());localStorage.setItem('gemini_model',$('#gm').value.trim());toast('Đã lưu khóa và model Gemini')">Lưu</button></div><div class="mut">Key và tên model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
   <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render();toast(S.cfg.baseUrl?'Đã lưu địa chỉ website':'Đã xóa địa chỉ website – dùng địa chỉ trang hiện tại')">Lưu</button></div>
   <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
