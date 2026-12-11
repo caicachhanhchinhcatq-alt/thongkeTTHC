@@ -470,27 +470,30 @@ async function doLogin(){
 
 /* ===== Tổng quan ===== */
 function vTong(){
-  const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
-  const line=k=>`${k.hh-k.moi+k.bb} (trước) + ${k.moi} mới − ${k.bb} bãi bỏ = <b>${k.hh}</b> hiện hành`;
+  const c=counts(S);
   const nc=S.items.filter(x=>x.status!=='bb'&&ndEmpty(x.noiDung)).length,wait=S.items.filter(x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)).length;
   return `<div class="cards">
    <div class="stat" onclick="TAB='dm';FILTER='all';render()"><b>${c.hh}</b><span>Hiện hành (tỉnh ${c.tinh.hh} • xã ${c.xa.hh})</span></div>
    <div class="stat moi" onclick="TAB='dm';FILTER='moi';render()"><b>${c.moi}</b><span>Thêm mới (chưa công khai)</span></div>
    <div class="stat sua" onclick="TAB='dm';FILTER='sua';render()"><b>${c.sua}</b><span>Sửa đổi, bổ sung</span></div>
    <div class="stat bb" onclick="TAB='dm';FILTER='bb';render()"><b>${c.bb}</b><span>Bãi bỏ</span></div></div>
-  <div class="box"><h3>Đối chiếu số lượng</h3>
+  <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
+  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map(q=>`<div class="hist">• <b>${esc(qdText(q.so,q.ngay))}</b> – ${esc(q.veViec||'')}</div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
+}
+function vDot(){
+  const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
+  const line=k=>`${k.hh-k.moi+k.bb} (trước) + ${k.moi} mới − ${k.bb} bãi bỏ = <b>${k.hh}</b> hiện hành`;
+  return `  <div class="box"><h3>Đối chiếu số lượng</h3>
    <div>Toàn bộ: ${truoc} (trước) + ${c.moi} mới − ${c.bb} bãi bỏ = <b>${c.hh}</b> hiện hành</div>
    <div>Cấp tỉnh: ${line(c.tinh)}</div><div>Cấp xã: ${line(c.xa)}</div>
    <div class="mut" style="margin-top:6px">Số “trước” là số của lần công khai gần nhất. Bấm “Chốt đợt công khai” sau khi quyết định công khai được ban hành để bắt đầu đợt mới.</div>
    <div class="row" style="margin-top:8px"><button class="b" onclick="chot()" ${chg.length?'':'disabled'}>Chốt đợt công khai</button></div></div>
-  <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
-  <div class="box"><h3>Thay đổi chưa công khai (${chg.length})</h3>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}')"><td>${tagOf(x)}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Vào “Import quyết định” để nạp quyết định của Bộ.</span>'}</div>
-  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map(q=>`<div class="hist">• <b>${esc(qdText(q.so,q.ngay))}</b> – ${esc(q.veViec||'')}</div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
+  <div class="box"><h3>Thay đổi chưa công khai (${chg.length})</h3>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}')"><td>${tagOf(x)}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Chọn quyết định của Bộ ở mục 1 phía trên để nạp.</span>'}</div>`;
 }
 function chot(){
-  const so=prompt('Số, ngày của Quyết định công khai vừa ban hành (để ghi lịch sử), ví dụ 1234/QĐ-CAT-TM ngày 05/12/2026:','');
-  if(so===null)return;
-  S.items.forEach(x=>{if(x.tt){x.ls.forEach(h=>{if(!h.dot)h.dot=so||'đã công khai'});x.tt=''}});
+  if(!confirm('Chốt đợt công khai? Các nhãn Mới / Sửa đổi / Bãi bỏ sẽ được xóa để bắt đầu đợt mới.'))return;
+  const dot='ngày '+today();
+  S.items.forEach(x=>{if(x.tt){x.ls.forEach(h=>{if(!h.dot)h.dot=dot});x.tt=''}});
   save();render();toast('Đã chốt đợt công khai');
 }
 
@@ -847,7 +850,7 @@ function vImp(){
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
-  return h;
+  return h+vDot();
 }
 function applyR(){
   const {res,rows}=R;localStorage.setItem('tthc_undo',JSON.stringify(S));
@@ -884,6 +887,8 @@ function vXuat(){
   <div class="row"><label>Chức danh ký</label><input value="${esc(S.cfg.chucDanh)}" oninput="S.cfg.chucDanh=this.value;save()"><label>Người ký</label><input value="${esc(S.cfg.nguoiKy)}" oninput="S.cfg.nguoiKy=this.value;save()"></div>
   <div class="mut">Các căn cứ (mỗi dòng một căn cứ; quyết định của Bộ đã import tự được thêm vào):</div><textarea rows="9" oninput="S.cfg.canCu=this.value;save()">${esc(S.cfg.canCu)}</textarea>
   <div class="row" style="margin-top:8px"><button class="b" onclick="expQD()">Xuất Quyết định (Word)</button></div></div>
+  <div class="box"><h3>Danh sách quyết định công bố của Bộ trưởng Bộ Công an (${bcaList().length})</h3><div class="row"><button class="b" onclick="expBCA()" ${S.qds.length?'':'disabled'}>Xuất danh sách (Word)</button></div>
+  <div class="mut">Chỉ gồm các quyết định của Bộ đã import và áp dụng vào danh mục.</div></div>
   <div class="box"><h3>Danh mục kèm theo (6 cột: STT, Nhóm, Tên TTHC, Số quyết định, Lĩnh vực, Mã QR)</h3><div class="row"><button class="b" onclick="expDM()">Xuất Danh mục (Word, in khổ ngang)</button><button class="b alt" onclick="expXLS()">Xuất Danh mục (Excel)</button></div>
   <div class="mut">Chỉ gồm TTHC hiện hành. Mã QR do hệ thống sinh, trỏ tới trang nội dung phiên bản đã chấp nhận của từng TTHC.</div></div>`;
 }
@@ -915,6 +920,28 @@ function expQD(){
   const d=new Document({styles:{default:{document:{run:{font:fnt,size:28}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
     headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},children:body}]});
   docx.Packer.toBlob(d).then(b=>{download(b,'Quyet_dinh_cong_khai_TTHC.docx');toast('Đã xuất Quyết định công khai (Word)')});
+}
+function bcaList(){ // chỉ các quyết định của Bộ đã import
+  const key=q=>{const d=String(q.ngay||'').match(/(\d{1,2})\s*(?:\/|tháng)\s*(\d{1,2})\s*(?:\/|năm)\s*(\d{4})/);return d?d[3]+d[2].padStart(2,'0')+d[1].padStart(2,'0'):'99999999'};
+  return [...S.qds].sort((a,b)=>key(a).localeCompare(key(b)));
+}
+async function expBCA(){
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle,PageOrientation,VerticalAlign,Header,PageNumber}=docx;
+  const C=AlignmentType.CENTER;
+  const P=(t,o={})=>new Paragraph({alignment:o.a||C,spacing:{before:o.before||0,after:o.after||0},indent:o.il?{left:o.il,right:o.il}:undefined,border:o.rule?{bottom:{style:BorderStyle.SINGLE,size:6,space:1,color:'000000'}}:undefined,children:[new TextRun({text:String(t??''),font:fnt,size:o.s||26,bold:!!o.b,italics:!!o.i})]});
+  const nb={style:BorderStyle.NONE,size:0,color:'FFFFFF'},NB={top:nb,bottom:nb,left:nb,right:nb};
+  const hc=(ch,w)=>new TableCell({width:{size:w,type:WidthType.DXA},borders:NB,children:ch});
+  const head=new Table({width:{size:14000,type:WidthType.DXA},columnWidths:[5600,8400],borders:{...NB,insideHorizontal:nb,insideVertical:nb},rows:[new TableRow({children:[
+    hc([P('BỘ CÔNG AN'),P('CÔNG AN TỈNH TUYÊN QUANG',{b:1}),P('',{s:4,rule:1,il:1600})],5600),
+    hc([P('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{b:1}),P('Độc lập - Tự do - Hạnh phúc',{b:1,s:28}),P('',{s:4,rule:1,il:2700}),P('Tuyên Quang, ngày      tháng      năm '+new Date().getFullYear(),{i:1,s:28,before:120})],8400)]})]});
+  const W=[700,2700,1600,5500,2500,1000];
+  const row=(v,h)=>new TableRow({tableHeader:!!h,cantSplit:true,children:v.map((t,i)=>new TableCell({width:{size:W[i],type:WidthType.DXA},verticalAlign:VerticalAlign.CENTER,margins:{left:80,right:80},children:[P(t,{b:h,a:h||i===0||i===2?C:AlignmentType.LEFT})]}))});
+  const rows=[row(['STT','Số, ký hiệu','Ngày ban hành','Trích yếu nội dung','Lĩnh vực','Ghi chú'],1),...bcaList().map((o,i)=>row([i+1,o.so,o.ngay,o.veViec,o.linhVuc,'']))];
+  const d=new Document({sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:1134,bottom:1134,left:1701,right:1134,header:567}}},
+    headers:{default:new Header({children:[new Paragraph({alignment:C,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},
+    children:[head,P('DANH SÁCH',{b:1,s:28,before:240}),P('Các quyết định công bố thủ tục hành chính của Bộ trưởng Bộ Công an',{b:1,s:28}),P('',{s:4,rule:1,il:5200,after:240}),
+      new Table({width:{size:W.reduce((a,b)=>a+b),type:WidthType.DXA},columnWidths:W,rows})]}]});
+  download(await Packer.toBlob(d),'Danh_sach_QD_cong_bo_BCA.docx');toast('Đã xuất danh sách quyết định của Bộ (Word)');
 }
 async function listForExport(){
   const out=[];
