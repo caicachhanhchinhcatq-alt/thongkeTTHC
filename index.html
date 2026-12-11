@@ -363,10 +363,10 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const dParts=t=>String(t||'').match(/(\d{1,2})\s*(?:\/|tháng)\s*(\d{1,2})\s*(?:\/|năm)\s*(\d{4})/);
 const fullDate=t=>{const d=dParts(t);return d?d[1].padStart(2,'0')+'/'+d[2].padStart(2,'0')+'/'+d[3]:''};
 const isoDate=t=>{const d=dParts(t);return d?d[3]+'-'+d[2].padStart(2,'0')+'-'+d[1].padStart(2,'0'):''};
-const fromIso=v=>v?v.split('-').reverse().join('/'):'';
-function setNgayQd(i,v){ // bổ sung ngày cho quyết định AI không đọc được
+const fromIso=v=>v>='2000'?v.split('-').reverse().join('/'):''; // bỏ qua năm đang gõ dở
+function setNgayQd(i,v){ // bổ sung hoặc sửa ngày ban hành
   const q=S.qds[i],ngay=fromIso(v);if(!ngay)return;q.ngay=ngay;
-  const re=new RegExp('(?<![0-9])'+q.so.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![-A-Z0-9])(?!\\s*ngày)','g');
+  const re=new RegExp('(?<![0-9])'+q.so.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![-A-Z0-9])(?:,?\\s*ngày\\s*\\d{1,2}\\s*(?:\\/|tháng)\\s*\\d{1,2}\\s*(?:\\/|năm)\\s*\\d{4})?','g');
   const fix=t=>String(t||'').replace(re,()=>q.so+' ngày '+ngay);
   S.items.forEach(x=>{x.qd=fix(x.qd);(x.ls||[]).forEach(h=>h.qd=fix(h.qd))});S.cfg.canCu=fix(S.cfg.canCu);
   save();render();toast('Đã ghi ngày ban hành');
@@ -413,6 +413,78 @@ async function publishPub(x,v){ // bản công khai cho người quét QR: ai c�
   await b.commit();
 }
 
+/* ===== Mốc khôi phục (bản chụp trước mỗi lần import) ===== */
+let SNAPS=null,SNAP_ERR='',SNAP_BUSY=false;
+const SERVER={source:'server'}; // luôn đọc từ máy chủ, không dùng bộ nhớ đệm
+const clone=o=>JSON.parse(JSON.stringify(o));
+async function readCloud(){ // dữ liệu đang có thật trên Firebase (gồm cả thay đổi từ máy khác)
+  const m=await db.collection('meta').doc('main').get(SERVER),its=await db.collection('items').get(SERVER);
+  const meta=JSON.parse(m.data().json),map=new Map(its.docs.map(d=>[d.id,d.data().json])),json=new Map(map),items=[];
+  (meta.order||[]).forEach(id=>{if(map.has(id)){items.push(JSON.parse(map.get(id)));map.delete(id)}});map.forEach(j=>items.push(JSON.parse(j)));
+  return {state:{items,nhom:meta.nhom,qds:meta.qds||[],cfg:meta.cfg,title:meta.title},json};
+}
+const localSnaps=()=>JSON.parse(localStorage.getItem('tthc_snaps')||'[]');
+async function takeSnap(label){
+  const state=db?(await readCloud()).state:S,json=JSON.stringify(state),id=String(Date.now());
+  const head={label,at:id,by:USER?(USER.email||'').replace('@tthc.local',''):'',count:state.items.length};
+  if(!db){localStorage.setItem('tthc_snaps',JSON.stringify([{...head,id,json},...localSnaps()].slice(0,5)));SNAPS=null;return}
+  const b=db.batch();let n=0;
+  for(let i=0;i<json.length;n++){let e=i+250000;const c=json.charCodeAt(e-1);if(c>=0xD800&&c<=0xDBFF)e++;b.set(db.collection('snapPart').doc(id+'_'+n),{json:json.slice(i,e)});i=e}
+  b.set(db.collection('snap').doc(id),{...head,parts:n});
+  await b.commit();SNAPS=null;
+}
+async function readSnap(h){
+  let json=h.json;
+  if(db){json='';for(let i=0;i<h.parts;i++){const d=await db.collection('snapPart').doc(h.id+'_'+i).get(SERVER);if(!d.exists)throw new Error('Mốc bị thiếu dữ liệu');json+=d.data().json}}
+  const t=JSON.parse(json);if(!Array.isArray(t.items)||t.items.length!==h.count)throw new Error('Mốc bị hỏng dữ liệu');
+  return t;
+}
+// Thay TOÀN BỘ dữ liệu bằng target, kể cả XÓA TTHC không có trong target. Một lô ghi duy nhất: được hết hoặc không đổi gì.
+async function replaceAll(target){
+  const t=clone(target);t.cfg.baseUrl=S.cfg.baseUrl||''; // giữ địa chỉ website hiện tại (đích của mã QR đã in)
+  const cur=db?await readCloud():{state:S};
+  const old=new Map(cur.state.items.map(x=>[x.id,x])),keep=new Set(t.items.map(x=>x.id));
+  t.items.forEach(x=>{const o=old.get(x.id);if(!o)return;const m=Math.max(o.ver||0,o.maxVer||0,x.maxVer||0);if(m>(x.ver||0))x.maxVer=m}); // không cấp lại số phiên bản QR đã dùng
+  if(!db){localStorage.setItem('tthc_v1',JSON.stringify(t));S=t;return}
+  const b=db.batch(),pub=id=>db.collection('pub').doc(id),mj=JSON.stringify({nhom:t.nhom,qds:t.qds,cfg:t.cfg,title:t.title,order:t.items.map(x=>x.id)});
+  cur.json.forEach((j,id)=>{if(keep.has(id))return;b.delete(db.collection('items').doc(id));const o=old.get(id);
+    if(o.ver){b.delete(pub(id+'__latest'));(o.vers||[]).forEach(v=>b.delete(pub(id+'__'+v.ver)))}});
+  t.items.forEach(x=>{
+    const j=JSON.stringify(x),o=old.get(x.id);if(cur.json.get(x.id)!==j)b.set(db.collection('items').doc(x.id),{json:j});
+    if((o?o.ver||0:0)===(x.ver||0))return;
+    if(!x.ver){b.delete(pub(x.id+'__latest'));return}
+    (x.vers||[]).forEach(v=>b.set(pub(x.id+'__'+v.ver),{id:x.id,ten:x.ten,cap:x.cap,nhom:x.nhom,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung}));
+    b.set(pub(x.id+'__latest'),{ver:x.ver});
+  });
+  b.set(db.collection('meta').doc('main'),{json:mj});
+  await b.commit();
+  S=t;sent.clear();t.items.forEach(x=>sent.set(x.id,JSON.stringify(x)));sent.set('__meta',JSON.stringify(metaOf()));
+}
+async function safeReplace(getTarget,label,done){ // lưu mốc hiện tại trước, nên thao tác này cũng quay lại được
+  if(SNAP_BUSY)return;SNAP_BUSY=true;
+  try{const t=await getTarget();await takeSnap(label);await replaceAll(t);R=null;SNAPS=null;render();toast(done,'ok',6000)}
+  catch(e){console.error(e);alert('Không thực hiện được: '+(e.code||'')+' '+e.message+'\nTải lại trang và kiểm tra dữ liệu.')}
+  finally{SNAP_BUSY=false}
+}
+const snapTime=at=>new Date(+at).toLocaleString('vi-VN');
+async function loadSnaps(){
+  if(SNAP_BUSY==='list')return;SNAP_BUSY='list';SNAP_ERR='';
+  try{SNAPS=(db?(await db.collection('snap').get(SERVER)).docs.map(d=>({id:d.id,...d.data()})):localSnaps()).sort((a,b)=>b.at-a.at)}
+  catch(e){SNAPS=[];SNAP_ERR=e.code||e.message}
+  SNAP_BUSY=false;if(TAB==='imp')render();
+}
+function vSnaps(){
+  if(!SNAPS)setTimeout(loadSnaps);
+  const body=!SNAPS?'<span class="mut">Đang tải…</span>':SNAP_ERR?`<div class="err">${esc(SNAP_ERR)}</div><button class="b alt sm" onclick="SNAPS=null;render()">Thử lại</button>`:!SNAPS.length?'<span class="mut">Chưa có mốc nào. Mốc được lưu từ lần import tiếp theo.</span>'
+    :`<div class="tw"><table><tr><th>Thao tác</th><th>Thời điểm</th><th>Người làm</th><th>Số TTHC khi đó</th><th></th></tr>${SNAPS.map((h,i)=>`<tr><td>${esc(h.label)}</td><td>${snapTime(h.at)}</td><td>${esc(h.by)}</td><td>${h.count}</td><td><button class="b sm alt" onclick="backTo(${i})">Quay về trước lần này</button></td></tr>`).join('')}</table></div>`;
+  return `<div class="box"><h3>Lịch sử import – quay về mốc cũ</h3>${body}</div>`;
+}
+function backTo(i){
+  const h=SNAPS[i];
+  if(!confirm(`Quay về trước: ${h.label} (${snapTime(h.at)})?\n\nMọi lần import và chỉnh sửa SAU thời điểm này sẽ bị hủy, TTHC thêm sau đó bị xóa.\nHãy bảo người dùng khác đóng phần mềm trong lúc này.`))return;
+  safeReplace(()=>readSnap(h),'Quay về trước: '+h.label,'Đã quay về mốc đã chọn. Máy khác đang mở phần mềm cần tải lại trang.');
+}
+
 /* ===== QR do hệ thống tự sinh ===== */
 const baseUrl=()=>{const u=(S&&S.cfg.baseUrl||'').trim();if(u)return u.split('#')[0];return /^https?:/.test(location.protocol)?location.origin+location.pathname:''};
 const pubUrl=(x,ver)=>`${baseUrl()}#/xem/${x.id}/${ver??x.ver}`;
@@ -433,7 +505,7 @@ function toast(msg,type,ms){type=type||'ok';
 const toastNext=(m,t)=>{try{sessionStorage.setItem('toast_next',JSON.stringify([m,t||'ok']))}catch(e){}};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function acceptVersion(x,note){ // “Chấp nhận”: chốt nội dung hiện tại thành phiên bản mới → mã QR mới
-  const v={ver:(x.ver||0)+1,ngay:today(),qd:note||((x.ls||[]).slice(-1)[0]||{}).qd||'Nhập thông tin',noiDung:JSON.parse(JSON.stringify(x.noiDung||{}))};
+  const v={ver:Math.max(x.ver||0,x.maxVer||0)+1,ngay:today(),qd:note||((x.ls||[]).slice(-1)[0]||{}).qd||'Nhập thông tin',noiDung:JSON.parse(JSON.stringify(x.noiDung||{}))};
   x.vers=x.vers||[];x.vers.push(v);x.ver=v.ver;return v;
 }
 
@@ -493,7 +565,7 @@ function vTong(){
    <div class="stat sua" onclick="TAB='dm';FILTER='sua';render()"><b>${c.sua}</b><span>Sửa đổi, bổ sung</span></div>
    <div class="stat bb" onclick="TAB='dm';FILTER='bb';render()"><b>${c.bb}</b><span>Bãi bỏ</span></div></div>
   <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
-  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map((q,i)=>`<div class="hist">• <b>${esc(qdText(q.so,fullDate(q.ngay)))}</b> – ${esc(q.veViec||'')}${fullDate(q.ngay)?'':` <span class="tag wait">Thiếu ngày ban hành</span> <input type="date" onchange="setNgayQd(${i},this.value)">`}</div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
+  <div class="box"><h3>Quyết định của Bộ đã import (${S.qds.length})</h3>${S.qds.length?S.qds.map((q,i)=>`<div class="hist">• <b>${esc(qdText(q.so,fullDate(q.ngay)))}</b> – ${esc(q.veViec||'')}${fullDate(q.ngay)?'':' <span class="tag wait">Thiếu ngày ban hành</span>'} <details style="display:inline-block"><summary class="mut">Sửa ngày</summary><input type="date" value="${isoDate(q.ngay)}"> <button class="b sm" onclick="setNgayQd(${i},this.previousElementSibling.value)">Lưu</button></details></div>`).join(''):'<span class="mut">Chưa có.</span>'}</div>`;
 }
 function vDot(){
   const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
@@ -851,7 +923,7 @@ function vImp(){
     const dup=S.qds.some(q=>q.so===res.so_qd);
     const needN=rows.filter(r=>r.need&&r.val==='').length;
     h+=`<div class="box"><h3>2. ${esc(qdText(res.so_qd,res.ngay))}</h3><div class="mut">${esc(res.ve_viec||'')}</div>
-    ${fullDate(res.ngay)?'':'<div class="warn">AI không đọc được ngày ban hành. Chọn ngày để áp dụng: <input type="date" onchange="R.res.ngay=fromIso(this.value);render()"></div>'}
+    ${fullDate(res.ngay)?'':'<div class="warn">AI không đọc được ngày ban hành. Chọn ngày để áp dụng: <input type="date" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>'}
     <div>AI đọc được: <b>${real('moi')}</b> mới, <b>${real('sua_doi')}</b> sửa đổi, <b>${real('bai_bo')}</b> bãi bỏ (quyết định ghi: ${t.moi??'?'} / ${t.sua_doi??'?'} / ${t.bai_bo??'?'}).</div>
     ${diff?'<div class="warn">Số lượng AI đọc được KHÁC số ghi ở Điều 1. Hãy đọc lại hoặc đối chiếu từng mục trước khi áp dụng.</div>':'<div class="ok">Số lượng khớp với Điều 1 của quyết định.</div>'}
     ${dup?'<div class="warn">Quyết định này đã được import trước đó. Áp dụng lần nữa sẽ ghi trùng lịch sử.</div>':''}</div>
@@ -866,10 +938,15 @@ function vImp(){
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
-  return h+vDot();
+  return h+vDot()+vSnaps();
 }
-function applyR(){
-  const {res,rows}=R;localStorage.setItem('tthc_undo',JSON.stringify(S));
+async function applyR(){
+  if(SNAP_BUSY)return;const cur=R;SNAP_BUSY=true;
+  try{await takeSnap('Import '+qdText(cur.res.so_qd,cur.res.ngay))}
+  catch(e){console.error(e);alert('Không lưu được mốc khôi phục nên CHƯA áp dụng: '+(e.code||'')+' '+e.message);return}
+  finally{SNAP_BUSY=false}
+  if(R!==cur)return;
+  const {res,rows}=cur;
   const so=qdText(res.so_qd,res.ngay);let nM=0,nS=0,nB=0;
   const hist=(x,act)=>x.ls.push({qd:so,act});
   rows.forEach(r=>{
@@ -1085,15 +1162,13 @@ function vCd(){
   <div class="mut">Lần đầu đăng nhập khi Firebase còn trống, app tự đưa danh mục gốc 159 TTHC lên Firestore.</div></div>
   <div class="box"><h3>Dữ liệu</h3><div class="row"><button class="b alt" onclick="download(new Blob([JSON.stringify(S)],{type:'application/json'}),'tthc_backup.json')">Sao lưu (JSON)</button>
   <label class="b alt" style="cursor:pointer">Khôi phục từ file<input type="file" accept=".json" style="display:none" onchange="restoreFile(this.files[0])"></label>
-  <button class="b alt" onclick="undo()">Hoàn tác lần áp dụng gần nhất</button><button class="b red" onclick="resetAll()">Về dữ liệu gốc (Excel tháng 9/2026)</button></div></div>`;
+  <button class="b red" onclick="resetAll()">Về dữ liệu gốc (Excel tháng 9/2026)</button></div></div>`;
 }
-function restoreFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render()}catch(e){alert('File không hợp lệ')}};r.readAsText(f)}
-function undo(){const u=localStorage.getItem('tthc_undo');if(!u){toast('Không có bản để hoàn tác','warn');return}if(confirm('Hoàn tác lần áp dụng gần nhất?')){S=JSON.parse(u);localStorage.removeItem('tthc_undo');save();render();toast('Đã hoàn tác lần áp dụng gần nhất')}}
-async function resetAll(){
+function restoreFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{let t;try{t=JSON.parse(r.result);if(!Array.isArray(t.items)||!t.cfg||!t.nhom)throw 0}catch(e){alert('File không hợp lệ');return}
+    if(confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?'))safeReplace(()=>t,'Phục hồi từ file','Đã phục hồi từ file')};r.readAsText(f)}
+function resetAll(){
   if(!confirm('Xóa mọi thay đổi và nội dung đã nhập, quay về danh mục gốc 159 TTHC?'))return;
-  S=seed();
-  if(db){try{const its=await db.collection('items').get();const keep=new Set(S.items.map(x=>x.id));const b=db.batch();its.docs.forEach(d=>{if(!keep.has(d.id))b.delete(d.ref)});await b.commit()}catch(e){console.error(e)}sent.clear()}
-  await save();render();toast('Đã quay về danh mục gốc','warn');
+  safeReplace(()=>seed(),'Về dữ liệu gốc','Đã quay về danh mục gốc');
 }
 
 /* ===== Khởi động ===== */
