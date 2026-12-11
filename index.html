@@ -366,7 +366,7 @@ function edit(id){
   <label>Lĩnh vực (cột “Lĩnh vực”)</label><input id="e_lv" value="${esc(x.linhVuc)}">
   <label>Mã TTHC (nếu có)</label><input id="e_ma" value="${esc(x.ma)}">
   <div class="box" style="margin-top:12px;background:#f7fbf9"><b>Nội dung thủ tục</b> <span class="mut">(đây là nội dung người dân thấy khi quét mã QR)</span>
-   <div class="row" style="margin-top:6px"><input type="file" id="e_file" accept=".pdf,image/*" multiple style="width:auto"><button class="b alt sm" id="e_ai" onclick="aiFill()">Điền nội dung từ file bằng AI</button><button class="b alt sm" onclick="delBrkDlg()">Xóa ký tự ¶</button></div><div id="e_aist"></div>
+   <div class="row" style="margin-top:6px"><input type="file" id="e_file" accept=".pdf,.docx,.md,.markdown,.txt,image/*" multiple style="width:auto"><button class="b alt sm" id="e_ai" onclick="aiFill()">Điền nội dung từ file bằng AI</button><button class="b alt sm" onclick="delBrkDlg()">Xóa ký tự ¶</button></div><div id="e_aist"></div>
    ${fields}</div>
   <div class="box" style="background:#f7fbf9"><b>Mã QR</b>
    <div class="row" style="margin-top:6px">${x.ver?`<img id="e_qr" class="qrb"><div><div>Phiên bản đang công khai: <b>v${x.ver}</b> (${esc(lv.ngay)})</div><div class="mut" style="word-break:break-all">${esc(pubUrl(x))}</div><button class="b alt sm" onclick="dlQR()">Tải mã QR (PNG)</button></div>`:'<span class="mut">Chưa phát hành. Nhập nội dung rồi bấm “Chấp nhận &amp; sinh mã QR”.</span>'}</div>
@@ -464,12 +464,69 @@ async function gemNd(parts,prompt,say){
     if(!ok)throw last;
     return {text:JSON.stringify(out),meta:'tách nhóm; mục bị chặn: '+(fail.join(', ')||'không'),blocked:fail}}
 }
+/* ===== Đọc file tải lên: PDF/ảnh gửi nguyên cho Gemini; Word (.docx), Markdown (.md), .txt chuyển thành chữ rồi gửi ===== */
+const TXT_LIMIT=2000000; // ~2 triệu ký tự mỗi lần gửi
+async function unzipEntry(buf,want){
+  const b=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new AIErr('docx','File không đúng định dạng .docx','Mở bằng Word, chọn Lưu thành → Word Document (.docx) rồi tải lại.');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(b.subarray(p+46,p+46+nl));
+    if(name===want){
+      const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=b.subarray(st,st+csz);
+      if(meth===0)return data;
+      if(meth===8){
+        if(typeof DecompressionStream==='undefined')throw new AIErr('nodecomp','Trình duyệt chưa hỗ trợ đọc file Word','Dùng Chrome/Edge/Firefox/Safari bản mới, hoặc lưu tài liệu thành Markdown (.md) / PDF.');
+        return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      }
+      throw new AIErr('docx','File Word dùng kiểu nén chưa hỗ trợ (mã '+meth+')','Mở bằng Word và Lưu thành .docx lại.');
+    }
+    p+=46+nl+el+cl;
+  }
+  return null;
+}
+const WNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+function wText(el){let s='';(function w(n){for(const c of n.childNodes){if(c.nodeType!==1)continue;const t=c.localName;
+  if(t==='t')s+=c.textContent;else if(t==='tab')s+=' ';else if(t==='br'||t==='cr')s+='\n';else if(t==='noBreakHyphen')s+='-';
+  else if(t==='pPr'||t==='rPr'||t==='delText'||t==='instrText'||t==='del')continue;else w(c)}})(el);return s}
+function wBlocks(parent,out){for(const c of parent.childNodes){if(c.nodeType!==1)continue;const t=c.localName;
+  if(t==='p')out.push(wText(c));
+  else if(t==='tbl'){for(const tr of c.childNodes){if(tr.nodeType!==1||tr.localName!=='tr')continue;const cells=[];
+    for(const tc of tr.childNodes){if(tc.nodeType!==1||tc.localName!=='tc')continue;const sub=[];wBlocks(tc,sub);cells.push(sub.filter(x=>x.trim()).join(' / '))}
+    out.push('| '+cells.join(' | ')+' |')}}
+  else if(t==='sdt'||t==='sdtContent'||t==='body'||t==='ins'||t==='customXml')wBlocks(c,out)}}
+async function docxToText(buf){
+  const xml=await unzipEntry(buf,'word/document.xml');
+  if(!xml)throw new AIErr('docx','Không thấy nội dung trong file .docx','File có thể hỏng hoặc không phải Word. Lưu lại thành .docx rồi thử lại.');
+  const doc=new DOMParser().parseFromString(new TextDecoder().decode(xml),'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new AIErr('docx','Không đọc được cấu trúc file Word','File có thể hỏng. Lưu lại thành .docx rồi thử lại.');
+  const body=doc.getElementsByTagNameNS(WNS,'body')[0];const out=[];wBlocks(body,out);
+  return out.join('\n').replace(/\n{3,}/g,'\n\n');
+}
 async function readFiles(fs){
-  fs=[...fs];if(!fs.length)throw new AIErr('nofile','Chưa chọn file','Chọn PDF hoặc ảnh quyết định.');
+  fs=[...fs];if(!fs.length)throw new AIErr('nofile','Chưa chọn file','Chọn PDF, ảnh, Word (.docx) hoặc Markdown (.md).');
+  const kind=f=>/\.docx$/i.test(f.name)?'docx':/\.(md|markdown|txt)$/i.test(f.name)?'text':(/pdf|image\//i.test(f.type)||/\.(pdf|jpe?g|png|webp)$/i.test(f.name))?'bin':/\.doc$/i.test(f.name)?'olddoc':'';
   let tot=0;
-  for(const f of fs){tot+=f.size;if(!/pdf|image\//i.test(f.type)&&!/\.(pdf|jpe?g|png|webp)$/i.test(f.name))throw new AIErr('type','File không phải PDF/ảnh: '+f.name,'Chỉ nhận PDF, JPG, PNG, WEBP.')}
-  if(tot>14*1024*1024)throw new AIErr('toobig','Tổng dung lượng '+(tot/1048576).toFixed(1)+' MB quá lớn','Gemini nhận tối đa khoảng 14 MB mỗi lần gửi. Nén PDF hoặc tách thành nhiều file.');
-  return Promise.all(fs.map(f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({inline_data:{mime_type:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':'image/jpeg'),data:r.result.split(',')[1]}});r.onerror=()=>rej(new AIErr('read','Không đọc được file '+f.name,'File có thể bị hỏng.'));r.readAsDataURL(f)})));
+  for(const f of fs){const k=kind(f);
+    if(k==='olddoc')throw new AIErr('type','File Word cũ (.doc) chưa đọc được: '+f.name,'Mở bằng Word, chọn Lưu thành → Word Document (.docx) rồi tải lại.');
+    if(!k)throw new AIErr('type','Định dạng chưa hỗ trợ: '+f.name,'Nhận PDF, ảnh (JPG, PNG, WEBP), Word (.docx), Markdown (.md) và văn bản (.txt).');
+    if(k==='bin')tot+=f.size}
+  if(tot>14*1024*1024)throw new AIErr('toobig','Tổng dung lượng PDF/ảnh '+(tot/1048576).toFixed(1)+' MB quá lớn','Gemini nhận tối đa khoảng 14 MB mỗi lần gửi. Với tài liệu lớn hãy dùng Word (.docx) hoặc Markdown (.md) – chữ nhẹ hơn ảnh scan rất nhiều – hoặc tách thành nhiều file.');
+  let chars=0;
+  const parts=await Promise.all(fs.map(async f=>{const k=kind(f);
+    if(k==='bin')return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({inline_data:{mime_type:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':'image/jpeg'),data:r.result.split(',')[1]}});r.onerror=()=>rej(new AIErr('read','Không đọc được file '+f.name,'File có thể bị hỏng.'));r.readAsDataURL(f)});
+    let text;
+    try{text=k==='docx'?await docxToText(await f.arrayBuffer()):await f.text()}
+    catch(e){if(e instanceof AIErr)throw e;throw new AIErr('read','Không đọc được file '+f.name,'File có thể bị hỏng: '+e.message)}
+    if(!text.trim())throw new AIErr('empty','File '+f.name+' không có chữ','Nếu file Word chỉ chứa ảnh chụp/scan thì hãy dùng PDF hoặc ảnh.');
+    chars+=text.length;
+    return {text:`[Nội dung file ${k==='docx'?'Word':'văn bản'} “${f.name}” đã được chuyển thành chữ${k==='docx'?'; bảng được ghi mỗi hàng một dòng, các cột cách nhau bởi dấu |':''}]\n${text}`};
+  }));
+  if(chars>TXT_LIMIT)throw new AIErr('toobig','Văn bản quá dài ('+Math.round(chars/1000)+' nghìn ký tự)','Vượt giới hạn một lần gửi cho Gemini. Tách tài liệu thành nhiều file (ví dụ danh mục riêng, từng phần nội dung riêng).');
+  return parts;
 }
 const PROMPT_A=`Bạn đọc Quyết định của Bộ trưởng Bộ Công an công bố thủ tục hành chính (TTHC). Trả về DUY NHẤT một JSON:
 {"so_qd":"6963/QĐ-BCA-C06","ngay":"29/10/2026","ve_viec":"Về việc công bố ... (chép đúng trích yếu)","linh_vuc":"Định danh và xác thực điện tử","tong":{"moi":7,"sua_doi":4,"bai_bo":21},
@@ -575,8 +632,8 @@ function pickNhomD(sel){let v=sel.value;
   sel.dataset.prev=v;sel.innerHTML=nhomOpts($('#e_cap').value,v)}
 const ACT={moi:'THÊM MỚI',sua_doi:'SỬA ĐỔI, BỔ SUNG',bai_bo:'BÃI BỎ'};
 function vImp(){
-  let h=`<div class="box"><h3>1. Chọn quyết định của Bộ (PDF hoặc ảnh các trang)</h3><div class="row"><input type="file" id="f_qd" accept=".pdf,image/*" multiple><button class="b" id="go" onclick="runAI()">Đọc bằng AI</button></div><div id="aistat"></div>
-  <div class="mut">Hai bước: (1) đọc danh mục TTHC mới/sửa đổi/bãi bỏ; (2) đọc nội dung chi tiết từng TTHC mới/sửa đổi. Mục nào lỗi sẽ báo nguyên nhân và có nút “Đọc lại” riêng. Chưa có gì thay đổi cho đến khi bạn bấm “Áp dụng”.</div></div>`;
+  let h=`<div class="box"><h3>1. Chọn quyết định của Bộ (PDF, ảnh, Word .docx hoặc Markdown .md)</h3><div class="row"><input type="file" id="f_qd" accept=".pdf,.docx,.md,.markdown,.txt,image/*" multiple><button class="b" id="go" onclick="runAI()">Đọc bằng AI</button></div><div id="aistat"></div>
+  <div class="mut">Hai bước: (1) đọc danh mục TTHC mới/sửa đổi/bãi bỏ; (2) đọc nội dung chi tiết từng TTHC mới/sửa đổi. Mục nào lỗi sẽ báo nguyên nhân và có nút “Đọc lại” riêng. Chưa có gì thay đổi cho đến khi bạn bấm “Áp dụng”. File rất lớn: nên dùng Word (.docx) hoặc Markdown (.md) vì chữ nhẹ hơn ảnh scan nhiều (Word đã gồm cả bảng danh mục; file .doc cũ hãy lưu lại thành .docx).</div></div>`;
   if(R){
     const {res,rows}=R;const real=a=>res.items.filter(i=>i.hanh_dong===a).length;const t=res.tong||{};
     const diff=(t.moi!=null&&(t.moi!==real('moi')||t.sua_doi!==real('sua_doi')||t.bai_bo!==real('bai_bo')));
