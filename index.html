@@ -678,7 +678,9 @@ function chot(){
 }
 
 /* ===== Danh mục ===== */
-let DMALL=true,ZOOM=false; // DMALL: hiện từng thủ tục (bỏ tích = chỉ hiện đầu lĩnh vực); ZOOM: phóng to bảng danh mục toàn màn hình
+let DMALL=true,ZOOM=false;const OPEN=new Set(); // OPEN: các lĩnh vực đang sổ xuống khi bỏ tích “Xem hết”
+function togG(k){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render()}
+ // DMALL: hiện từng thủ tục (bỏ tích = chỉ hiện đầu lĩnh vực); ZOOM: phóng to bảng danh mục toàn màn hình
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ZOOM&&!$('#dlg').open){ZOOM=false;render()}});
 function vDm(){
   const f=FILTER;
@@ -688,9 +690,9 @@ function vDm(){
   const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
   let last='',lastCap='',h='',n=0;
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
-  list.forEach((x,i)=>{if(DMALL)n++;if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
-    const g=x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
-    if(!DMALL)return;
+  list.forEach((x,i)=>{if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
+    const g=x.nhom;if(g!==last){const gk=x.cap+'|'+g,op=OPEN.has(gk);h+=`<tr class="g${DMALL?'':' click'}"${DMALL?'':` data-k="${esc(gk)}" onclick="togG(this.dataset.k)"`}><td colspan="6">${DMALL?'':(op?'▾ ':'▸ ')}${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
+    if(!DMALL&&!OPEN.has(x.cap+'|'+g))return;n++;
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
     h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
   const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>`;
