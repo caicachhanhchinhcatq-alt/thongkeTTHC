@@ -68,6 +68,7 @@ table.dmt tr.click:hover td{background:#eef7f3}
 table.dmt .qrs{display:block;margin:0 auto 2px}
 tr.click{cursor:pointer}tr.click:hover td{background:#f5faf8}
 tr.bb td.n{text-decoration:line-through;color:var(--mut)}
+.zoomwrap{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;padding:12px;gap:8px}.zoomwrap .tw{max-height:none;flex:1}
 .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap}
 .tag.moi{background:var(--moi)}.tag.sua{background:var(--sua)}.tag.bb{background:var(--bb)}.tag.wait{background:#6b5fc5}.tag.nol{background:#8a8f94}
@@ -90,6 +91,12 @@ dialog::backdrop{background:#0008}
 .toast.err{border-left-color:#c0392b}.toast.warn{border-left-color:#d68910}
 .toast .ti{font-weight:700;color:#0f7a4f}.toast.err .ti{color:#c0392b}.toast.warn .ti{color:#d68910}
 .dl{padding:16px 18px}
+[hidden]{display:none!important}
+.dtabs{display:flex;gap:6px;margin:10px 0 6px;border-bottom:1px solid var(--line)}
+.dtabs button{background:none;color:var(--mut);border-radius:8px 8px 0 0;box-shadow:none;padding:8px 18px;font-weight:600}
+.dtabs button:focus{outline:0}
+.dtabs button.on{color:var(--ac);box-shadow:inset 0 -3px 0 var(--ac)}
+.dv .f{margin:12px 0}.dv .f b{display:block;color:var(--ac)}.dv .f div{white-space:pre-wrap;text-align:justify}
 .dl label{display:block;font-weight:600;font-size:12.5px;margin:10px 0 3px}
 .dl input,.dl select{width:100%}
 .dl textarea.chg{border-color:#e6a23c;background:#fffaf0}
@@ -242,7 +249,11 @@ nav button .s{display:none}
  body:has(#nav):not(.lg) nav button:hover{background:color-mix(in srgb,var(--ac) 10%,transparent);color:var(--ink)}
  body:has(#nav):not(.lg) nav button.on{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);font-weight:700;box-shadow:inset 4px 0 0 var(--ac)}
  body:has(#nav):not(.lg) main{margin:84px 0 0 268px;max-width:none;padding:30px clamp(24px,4vw,56px) 40px}
- body:has(#nav):not(.lg) #foot{margin:0 0 0 268px;max-width:none}
+ body:has(#nav):not(.lg) #foot{position:fixed;left:0;bottom:0;width:268px;margin:0;max-width:none;box-sizing:border-box;padding:12px 10px calc(14px + env(safe-area-inset-bottom));z-index:32;background:var(--sub);border-top:1px solid var(--line);border-right:1px solid var(--line);font-size:12px;line-height:1.7;white-space:nowrap}
+ body:has(#nav):not(.lg) #foot b{display:block;font-size:12.5px}
+ body:has(#nav):not(.lg) #foot .f1,body:has(#nav):not(.lg) #foot .f2{display:block}
+ body:has(#nav):not(.lg) #foot .f0{display:none}
+ body:has(#nav):not(.lg) nav{bottom:92px}
 }
 .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 22px}
 .ph h2{margin:0;font-size:32px;letter-spacing:-.4px;color:var(--ink)}.ph p{margin:4px 0 0;color:var(--mut)}
@@ -280,7 +291,7 @@ body{overflow-x:clip;overscroll-behavior-y:contain}
   <nav id="nav"></nav>
 </header>
 <main id="app"></main>
-<footer id="foot"><b>Phần mềm Quản lý thủ tục hành chính</b><br>Tác giả: Nguyễn Việt Khánh - SĐT <a href="https://zalo.me/0328833388" target="_blank" rel="noopener">0328.833.388</a> (Zalo)</footer>
+<footer id="foot"><b>Phần mềm Quản lý thủ tục hành chính</b><br><span class="f1">Tác giả: Nguyễn Việt Khánh</span><span class="f0"> - </span><span class="f2">SĐT <a href="https://zalo.me/0328833388" target="_blank" rel="noopener">0328.833.388</a> (Zalo)</span></footer>
 <dialog id="dlg"></dialog>
 
 <script>
@@ -533,12 +544,15 @@ function render(){
   $('#sub').textContent='';
   $('#usr').innerHTML=USER?`<span class="av">${esc((USER.email||'?')[0].toUpperCase())}</span><span class="un">${esc((USER.email||'').replace('@tthc.local',''))}</span><button onclick="auth.signOut()">Đăng xuất</button>`:'';
   $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,ls:vLs,xuat:vXuat,cd:vCd})[TAB]();
+  document.querySelectorAll('body>.zoomwrap').forEach(e=>e.remove());
+  const zw=document.querySelector('#app .zoomwrap');if(zw)document.body.appendChild(zw); // đưa ra ngoài để phủ cả thanh bên và tiêu đề
   hydrate();
 }
 const tagOf=x=>x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
 
 /* ===== Đăng nhập ===== */
 function renderLogin(msg){
+  document.querySelectorAll('body>.zoomwrap').forEach(e=>e.remove());
   document.body.classList.add('lg');
   $('#nav').style.display='none';$('#usr').innerHTML='';$('#sub').textContent='Vui lòng đăng nhập';
   $('#app').innerHTML=`<div class="box login"><svg class="lgo" viewBox="0 0 64 64" fill="none" stroke="var(--ac)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 6h25l11 11v41H14z"/><path d="M39 6v11h11"/><path d="M22 28h18M22 37h12"/><circle cx="44" cy="46" r="11" fill="var(--bg)"/><path d="m38.5 46 4 4 7-8"/></svg>
@@ -554,7 +568,7 @@ function setTheme(k){try{localStorage.setItem('theme',k);if(!LIGHT.includes(k))l
 function toggleMode(){let d='mint';try{d=localStorage.getItem('theme_dark')||'mint'}catch(e){}setTheme(LIGHT.includes(curTheme())?d:'light')}
 let DEFERRED=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFERRED=e});
 async function installApp(){if(DEFERRED){DEFERRED.prompt();try{const r=await DEFERRED.userChoice;if(r.outcome==='accepted')toast('Đã cài ứng dụng')}catch(e){}DEFERRED=null}else if(TAB!=='cd'){TAB='cd';render();setTimeout(()=>{const e=$('#inst');e&&e.scrollIntoView({behavior:'smooth'})},60)}else toast('Làm theo hướng dẫn bên dưới để cài ứng dụng')}
-const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành và các thay đổi chưa công khai'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],ls:['Lịch sử','Các lần import: nội dung thay đổi và số lượng TTHC trước, sau'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
+const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành, nội dung – mã QR và các quyết định của Bộ đã import'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],ls:['Lịch sử','Các lần import: nội dung thay đổi và số lượng TTHC trước, sau'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
 const phHtml=()=>{const [t,d]=PH[TAB]||['',''];return `<div class="ph"><div><h2>${t}</h2><p>${d}</p></div><div class="ib"><button title="Đổi sáng / tối" onclick="toggleMode()"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button title="Cài ứng dụng ra màn hình" onclick="installApp()"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 8v6m0 0-3-3m3 3 3-3"/></svg></button></div></div>`};
 (function(){try{const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#2de6c8" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 6h25l11 11v41H14z"/><path d="M39 6v11h11"/><path d="M22 28h18M22 37h12"/><circle cx="44" cy="46" r="11" fill="#04241d"/><path d="m38.5 46 4 4 7-8"/></svg>';const img=new Image();img.onload=()=>{const mk=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#04241d';x.fillRect(0,0,n,n);x.drawImage(img,n*.14,n*.14,n*.72,n*.72);return c.toDataURL('image/png')};const i1=mk(192),i2=mk(512);const base=location.href.split('#')[0];const man={name:'Phần mềm Quản lý thủ tục hành chính',short_name:'QL TTHC',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#04241d',theme_color:'#04241d',icons:[{src:i1,sizes:'192x192',type:'image/png'},{src:i2,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href=i1;document.head.appendChild(a)};img.src='data:image/svg+xml,'+encodeURIComponent(svg);if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})();
 async function doLogin(){
@@ -664,6 +678,8 @@ function chot(){
 }
 
 /* ===== Danh mục ===== */
+let DMALL=true,ZOOM=false; // DMALL: hiện từng thủ tục (bỏ tích = chỉ hiện đầu lĩnh vực); ZOOM: phóng to bảng danh mục toàn màn hình
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ZOOM&&!$('#dlg').open){ZOOM=false;render()}});
 function vDm(){
   const f=FILTER;
   const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noma'?(x.status!=='bb'&&!x.ma):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
@@ -672,18 +688,23 @@ function vDm(){
   const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
   let last='',lastCap='',h='',n=0;
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
-  list.forEach((x,i)=>{n++;if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
+  list.forEach((x,i)=>{if(DMALL)n++;if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
     const g=x.nhom;if(g!==last){h+=`<tr class="g"><td colspan="6">${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
+    if(!DMALL)return;
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
     h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
-  return `<div class="row"><select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>
+  const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>`;
+  const chk=`<label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${DMALL?'checked':''} onchange="DMALL=this.checked;render()"> Xem hết các thủ tục</label>`,cnt=`<span class="mut">${DMALL?list.length+' TTHC':new Set(list.map(x=>x.cap+'|'+x.nhom)).size+' lĩnh vực / '+list.length+' TTHC'}</span>`;
+  const tbl=`<div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
+  if(ZOOM)return `<div class="zoomwrap"><div class="row">${sel}${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=false;render()">Thu nhỏ (Esc)</button></div>${tbl}</div>`;
+  return `<div class="row">${sel}
   <input id="q" placeholder="Tìm tên, lĩnh vực, số quyết định…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(1e4,1e4)" style="min-width:260px">
-  <span class="mut">${list.length} TTHC</span><span class="sp"></span><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
+  ${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=true;render()">Phóng to</button><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
   <details class="box" style="margin:0 0 10px"><summary><b>Nhập mã TTHC hàng loạt</b> <span class="mut">(dán từ Excel để quyết định của Bộ so khớp theo mã)</span></summary>
    <div class="mut" style="margin:6px 0">Mỗi dòng: <b>Mã TTHC</b> [Tab] <b>Tên thủ tục</b> [Tab] <b>Cấp</b> (tỉnh hoặc xã; có thể bỏ trống nếu tên chỉ có ở một cấp). Tên phải trùng tên trong danh mục (không phân biệt hoa thường, dấu).</div>
    <textarea id="mabulk" rows="6" placeholder="3.000276&#9;Khóa căn cước điện tử&#9;tỉnh"></textarea>
    <div class="row" style="margin-top:6px"><button class="b alt sm" onclick="previewMa()">Xem trước</button><button class="b sm" id="mabtn" onclick="applyMa()" disabled>Áp dụng</button></div><div id="mares"></div></details>
-  <div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
+  ${tbl}`;
 }
 
 /* ===== Hộp sửa một TTHC (thông tin + nội dung + chấp nhận → QR) ===== */
@@ -713,12 +734,15 @@ function previewMa(){
   $('#mabtn').disabled=!r.plan.length;
 }
 function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_PLAN=[];save();render();toast('Đã gán '+n+' mã TTHC')}
-function edit(id){
+function edit(id,tab){
+  tab=tab||(id?'xem':'sua');
   const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
   window._ed=x;const lv=lastVer(x);
   const fields=NDF.map(([k,t])=>{const cur=(x.noiDung||{})[k]||'',old=lv?(lv.noiDung[k]||''):'';const ch=lv&&cur.trim()!==old.trim();
     return `<label>${t}${ch?' <span class="tag sua">đã đổi so với bản đang công khai</span>':''}</label><textarea class="${ch?'chg':''}" rows="${Math.min(10,Math.max(2,cur.split('\n').length+1))}" data-f="${k}">${esc(cur)}</textarea>${ch?`<details><summary class="mut">Bản đang công khai (v${lv.ver})</summary><div class="hist" style="white-space:pre-wrap">${esc(old)||'(trống)'}</div><button class="b sm alt" onclick="oldField('${k}')">↶ Lấy lại bản cũ</button></details>`:''}`}).join('');
   $('#dlg').innerHTML=`<div class="dl" style="overflow:auto;max-height:90vh"><h3 style="margin:0">${id?'Thủ tục hành chính':'Thêm TTHC'} ${tagOf(x)}</h3>
+  ${id?`<div class="dtabs"><button id="dt_xem" class="${tab==='xem'?'on':''}" onclick="dTab('xem')">Xem nội dung</button><button id="dt_sua" class="${tab==='sua'?'on':''}" onclick="dTab('sua')">Chỉnh sửa</button></div><div class="dv" id="dv_xem" ${tab==='xem'?'':'hidden'}></div>`:''}
+  <div id="dv_sua" ${id&&tab==='xem'?'hidden':''}>
   <label>Tên thủ tục hành chính</label><input id="e_ten" value="${esc(x.ten)}">
   <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div><label>Cấp</label><select id="e_cap" ${id?'disabled':''} onchange="var n=document.getElementById('e_nhom');n.innerHTML=nhomOpts(this.value,'');n.dataset.prev=n.value"><option value="tinh" ${x.cap==='tinh'?'selected':''}>Cấp tỉnh</option><option value="xa" ${x.cap==='xa'?'selected':''}>Cấp xã</option></select></div>
   <div><label>Nhóm lĩnh vực (cột Nhóm)</label><select id="e_nhom" data-prev="${esc(x.nhom)}" onchange="pickNhomD(this)">${nhomOpts(x.cap,x.nhom)}</select></div></div>
@@ -733,8 +757,25 @@ function edit(id){
    <div class="row"><button class="b" onclick="doAccept()">Chấp nhận &amp; sinh mã QR ${x.ver?'mới (v'+(x.ver+1)+')':'(v1)'}</button><span class="mut">Mỗi lần chấp nhận tạo một phiên bản và một mã QR mới; mã QR cũ vẫn xem được bản cũ và có báo “đã có bản mới”.</span></div>
    ${(x.vers||[]).length?`<div class="mut" style="margin-top:6px">Các phiên bản:</div>${x.vers.slice().reverse().map(v=>`<div class="hist">• v${v.ver} – ${esc(v.ngay)} – ${esc(v.qd)} <a href="${esc(pubUrl(x,v.ver))}" target="_blank">mở</a></div>`).join('')}`:''}</div>
   ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
-  <div class="row" style="margin-top:14px"><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div>`;
+  <div class="row" style="margin-top:14px"><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div></div>`;
+  if(id)$('#dv_xem').innerHTML=viewPane();
   $('#dlg').showModal();if(x.ver)qrUrl(pubUrl(x),220).then(u=>{const im=$('#e_qr');if(im)im.src=u});
+}
+function viewPane(){ // nội dung thủ tục dạng đọc, dựng từ giá trị đang có trong form (kể cả phần chưa lưu)
+  const x=window._ed,v=id=>{const e=document.getElementById(id);return e?e.value.trim():''},nd={};
+  document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>nd[t.dataset.f]=t.value);
+  const meta=[x.cap==='tinh'?'Cấp tỉnh':'Cấp xã',v('e_nhom'),v('e_qd')].filter(Boolean).map(esc).join(' • ');
+  const body=NDF.map(([k,t])=>(nd[k]||'').trim()?`<div class="f"><b>${t}</b><div>${esc(nd[k])}</div></div>`:'').join('');
+  return `<h4 style="margin:6px 0 4px">${esc(v('e_ten'))}</h4><div class="mut">${meta}</div>${v('e_lv')?`<div class="mut">Lĩnh vực: ${esc(v('e_lv'))}</div>`:''}${v('e_ma')?`<div class="mut">Mã TTHC: ${esc(v('e_ma'))}</div>`:''}
+  <div class="mut">${x.ver?`Đang công khai: v${x.ver}${isDirty(x)?' • có thay đổi chờ chấp nhận':''}`:'Chưa phát hành mã QR'}</div>
+  ${body||'<div class="mut" style="margin:14px 0">Chưa có nội dung. Chuyển sang tab “Chỉnh sửa” để nhập hoặc điền từ file.</div>'}
+  <div class="row" style="margin-top:14px"><button class="b" onclick="dTab('sua')">Chỉnh sửa</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button></div>`;
+}
+function dTab(t){
+  const xem=t==='xem';if(xem)$('#dv_xem').innerHTML=viewPane();
+  $('#dv_xem').hidden=!xem;$('#dv_sua').hidden=xem;
+  $('#dt_xem').classList.toggle('on',xem);$('#dt_sua').classList.toggle('on',!xem);
+  const g=document.querySelector('#dlg .dl');if(g)g.scrollTop=0;
 }
 function readForm(){
   const x=window._ed;const isNew=!x.id;
@@ -754,7 +795,7 @@ async function doAccept(){
   if(x.ver&&!isDirty(x)&&!confirm('Nội dung không đổi so với phiên bản đang công khai. Vẫn sinh mã QR mới?'))return;
   const v=acceptVersion(x);
   try{await publishPub(x,v)}catch(e){x.vers.pop();x.ver=x.vers.length;alert('Không phát hành được lên Firebase: '+(e.code||e.message)+'\nKiểm tra quy tắc Firestore ở tab Cài đặt.');return}
-  await save();await keepScroll(async()=>{edit(x.id);render()});toast('Đã chấp nhận – phát hành mã QR v'+v.ver);
+  await save();await keepScroll(async()=>{edit(x.id,'sua');render()});toast('Đã chấp nhận – phát hành mã QR v'+v.ver);
 }
 function oldField(k){const x=window._ed;const t=document.querySelector(`#dlg textarea[data-f="${k}"]`);t.value=lastVer(x).noiDung[k]||'';t.classList.remove('chg')}
 async function dlQR(){const x=window._ed;const u=await qrUrl(pubUrl(x),600);const a=document.createElement('a');a.href=u;a.download=`QR_${x.id}_v${x.ver}.png`;a.click();toast('Đã tải mã QR (PNG)')}
