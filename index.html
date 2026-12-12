@@ -986,8 +986,16 @@ async function runAI(){
   }catch(e){const el=$('#aistat');if(el)el.innerHTML=errHtml(e);if(R)R.busy=false;if(R)render()}
   const g=$('#go');if(g)g.disabled=false;
 }
-/* Ghi rõ TTHC thực hiện ở cả Trung ương và địa phương; trả '' nếu chỉ một cấp */
-function nhieuCap(cq){const t=String(cq||'').normalize('NFC');if(!/trung ương/i.test(t))return '';const c=[];if(/cấp tỉnh|công an tỉnh/i.test(t))c.push('cấp tỉnh');if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))c.push('cấp xã');return c.length?'Thực hiện ở cả Trung ương và '+c.join(', '):''}
+/* Một câu duy nhất: thủ tục được quy định thực hiện ở cấp nào (cơ quan trong ngoặc) */
+function cauCap(cq,cap){
+  let t=String(cq||'').normalize('NFC').trim().replace(/[.;]+$/,'').replace(/^(được )?thực hiện (tại|ở)\s+/i,'').replace(/trung ương/gi,'Trung ương');
+  if(!t)t=cap==='trung_uong'?'cấp Trung ương':cap==='tinh'?'cấp tỉnh':'cấp xã';
+  if(!/^cấp /i.test(t))return 'Cơ quan thực hiện: '+t;
+  t=t.replace(/[,;]\s*(?:và\s+)?(?=cấp (?:tỉnh|xã)[^,;]*(?:\([^)]*\))?$)/i,' và ');
+  return 'Thủ tục được quy định thực hiện ở '+t[0].toLowerCase()+t.slice(1);
+}
+/* Chỉ lưu câu này vào danh mục khi thủ tục thực hiện ở cả Trung ương và địa phương */
+const nhieuCap=cq=>{const t=String(cq||'').normalize('NFC');return /trung ương/i.test(t)&&/cấp tỉnh|công an tỉnh|cấp xã|công an (xã|phường|đặc khu)/i.test(t)?cauCap(t):''};
 /* Cơ quan thực hiện chỉ là UBND (không có Công an) → gợi ý bỏ qua, người dùng vẫn đổi được */
 function markUBND(r){const t=String(r.src.co_quan||'').normalize('NFC');if(!/UBND|(Ủy|Uỷ) ban nhân dân/i.test(t)||/công an|cảnh sát|(^|\s)cục\s/i.test(t))return;r.val='skip';r.need=false;r.note='Cơ quan thực hiện là Ủy ban nhân dân – không thuộc danh mục của Công an tỉnh'}
 function fixCap(items){items.forEach(it=>{if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
@@ -1069,7 +1077,7 @@ function vImp(){
     h+=order.map(r=>{const it=r.src;const cls=r.val==='skip'?'skip':(r.need&&r.val===''?'need':'');
       const wantNd=((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip';
       const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?noiSum(r):r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
-      return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)} <span class="mut">(${nhieuCap(it.co_quan)||(r.cap==='trung_uong'?'cấp trung ương':r.cap==='tinh'?'cấp tỉnh':'cấp xã')}${it.ma_tthc?' • '+esc(it.ma_tthc):''}${it.co_quan?' • '+esc(it.co_quan):''})</span></h4>
+      return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)}</h4><div class="mut">${esc(cauCap(it.co_quan,r.cap))}${it.ma_tthc?' • Mã TTHC: '+esc(it.ma_tthc):''}</div>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
       ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
