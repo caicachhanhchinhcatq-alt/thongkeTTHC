@@ -679,7 +679,15 @@ function chot(){
 
 /* ===== Danh mục ===== */
 let DMALL=true,ZOOM=false;const OPEN=new Set(); // OPEN: các lĩnh vực đang sổ xuống khi bỏ tích “Xem hết”
-function togG(k){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render()}
+function togG(k){ // sổ/thu lĩnh vực mà không làm trang nhảy: giữ cuộn trang, mở thì đưa dòng lĩnh vực lên sát đầu bảng
+  const y=window.scrollY,tw0=document.querySelector('.tw'),row0=[...document.querySelectorAll('tr[data-k]')].find(r=>r.dataset.k===k);
+  const old=row0?row0.getBoundingClientRect().top:0,wasOpen=OPEN.has(k);
+  wasOpen?OPEN.delete(k):OPEN.add(k);render();window.scrollTo(0,y);
+  const tw=document.querySelector('.tw'),row=[...document.querySelectorAll('tr[data-k]')].find(r=>r.dataset.k===k);
+  if(!tw||!row)return;
+  const th=tw.querySelector('th'),hh=th?th.getBoundingClientRect().height:0,tr=tw.getBoundingClientRect().top;
+  tw.scrollTop+=wasOpen?row.getBoundingClientRect().top-old:row.getBoundingClientRect().top-tr-hh;
+}
  // DMALL: hiện từng thủ tục (bỏ tích = chỉ hiện đầu lĩnh vực); ZOOM: phóng to bảng danh mục toàn màn hình
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ZOOM&&!$('#dlg').open){ZOOM=false;render()}});
 function vDm(){
