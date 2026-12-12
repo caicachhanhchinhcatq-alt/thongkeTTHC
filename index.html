@@ -1490,13 +1490,34 @@ function vNY(){
   <div class="row" style="margin-top:8px"><label>Đơn vị</label><select onchange="NYU=this.value;render()">${NY_U.map(([k,t])=>`<option value="${k}" ${k===NYU?'selected':''}>${t} (${nyGroups(k).length} lĩnh vực)</option>`).join('')}</select></div>
   <div class="row"><label>Tên trên bảng</label><input style="min-width:280px;flex:1" value="${esc(nyTitle(NYU))}" onchange="nyCfg().ten[NYU]=this.value.trim();save();render()"></div>
   <div class="row"><label>Ô phản ánh, kiến nghị (địa chỉ, SĐT, email)</label><textarea rows="3" style="flex:1;min-width:280px" onchange="nyCfg().pakn=this.value;save()">${esc(c.pakn||'')}</textarea></div>
-  <div class="row"><label>Logo (tùy chọn)</label><input type="file" accept="image/*" onchange="nyLogo(this.files[0])">${localStorage.getItem('ny_logo')?`<button class="b sm alt" onclick="localStorage.removeItem('ny_logo');render()">Bỏ logo đã chọn</button>`:''}</div>
+  ${[['ny_logo','Logo đơn vị'],['ny_logo2','Logo hành chính công (bộ nhận diện)']].map(([k,t])=>`<div class="row"><label>${t}</label><input type="file" accept=".png,.jpg,.jpeg,.svg,.webp,.gif,.bmp,.ai,.pdf,.eps" onchange="nyLogo(this.files[0],'${k}')">${localStorage.getItem(k)?`<img src="${localStorage.getItem(k)}" style="flex:0 0 auto;height:34px;max-width:90px;object-fit:contain"><button class="b sm alt" onclick="localStorage.removeItem('${k}');render()">Bỏ</button>`:''}</div>`).join('')}
+  <div class="mut">Nhận PNG, JPG, SVG, WEBP, GIF, BMP, PDF và AI (lưu kèm tương thích PDF). EPS trình duyệt không đọc được: mở bằng phần mềm thiết kế rồi xuất SVG hoặc PNG nền trong suốt.</div>
   <details><summary style="cursor:pointer">Phân lĩnh vực cấp tỉnh cho đơn vị (kiểm tra trước khi in)</summary>${all.map(n=>`<div class="row"><span style="flex:1;min-width:220px">${esc(n)}</span><select data-n="${esc(n)}" onchange="nyCfg().of[this.dataset.n]=this.value;save();render()">${NY_U.slice(1).map(([k,t])=>`<option value="${k}" ${k===(c.of[n]||nyGuess(n))?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')}</details>
   ${nqr?`<div class="warn">${nqr} TTHC chưa có mã QR riêng: người dân thấy tên thủ tục nhưng chưa xem được nội dung.</div>`:''}
   <div class="row" style="margin-top:8px"><button class="b" onclick="nyBoard(false)" ${gs.length?'':'disabled'}>Xem trước bảng</button><button class="b alt" onclick="nyBoard(true)" ${gs.length?'':'disabled'}>Tải bảng 90 × 60 cm (PNG)</button></div>
   <div id="nyprev"></div>
   ${gs.map((n,i)=>`<div class="row"><span style="flex:1;min-width:220px">${esc(n)}</span><button class="b sm alt" onclick="nyCard(${i})">Tải mã QR lĩnh vực (PNG)</button></div>`).join('')}</details>`}
-function nyLogo(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const im=await nyImg(r.result),k=Math.min(1,600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);localStorage.setItem('ny_logo',cv.toDataURL('image/png'));render()}catch(e){toast('Không đọc được ảnh logo','err')}};r.readAsDataURL(f)}
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+// AI (tương thích PDF) và PDF: vẽ trang đầu ra ảnh, giữ nền trong suốt
+async function nyPdf(f){
+  if(!window.pdfjsLib){await new Promise((ok,no)=>{const e=document.createElement('script');e.src=PDFJS+'pdf.min.js';e.onload=ok;e.onerror=()=>no(Error('net'));document.head.appendChild(e)});pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'}
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=await doc.getPage(1),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:1200/Math.max(v.width,v.height)}),cv=document.createElement('canvas');
+  cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp,background:'rgba(0,0,0,0)'}).promise;return cv}
+// cắt viền trong suốt thừa và thu về tối đa 600 điểm
+function nyTrim(src){const k=1200/Math.max(src.width,src.height),a=document.createElement('canvas');a.width=Math.max(1,Math.round(src.width*k));a.height=Math.max(1,Math.round(src.height*k));
+  const g=a.getContext('2d');g.drawImage(src,0,0,a.width,a.height);const d=g.getImageData(0,0,a.width,a.height).data;let x0=a.width,y0=a.height,x1=-1,y1=-1;
+  for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++)if(d[(y*a.width+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)throw Error('blank');const w=x1-x0+1,h=y1-y0+1,m=Math.min(1,600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*m));c.height=Math.max(1,Math.round(h*m));c.getContext('2d').drawImage(a,x0,y0,w,h,0,0,c.width,c.height);return c}
+async function nyLogo(f,key){if(!f)return;const ext=f.name.split('.').pop().toLowerCase();
+  if(ext==='eps')return toast('Trình duyệt không đọc được EPS. Hãy xuất sang SVG hoặc PNG nền trong suốt rồi tải lên.','err',8000);
+  try{let src;
+    if(ext==='ai'||ext==='pdf')src=await nyPdf(f);
+    else{let blob=f;
+      if(ext==='svg'){const d=new DOMParser().parseFromString(await f.text(),'image/svg+xml'),r=d.documentElement,vb=(r.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+        if(vb.length===4&&vb[2]>0&&vb[3]>0){r.setAttribute('width',vb[2]);r.setAttribute('height',vb[3])}blob=new Blob([new XMLSerializer().serializeToString(d)],{type:'image/svg+xml'})}
+      const u=URL.createObjectURL(blob);try{src=await nyImg(u)}finally{URL.revokeObjectURL(u)}}
+    localStorage.setItem(key,nyTrim(src).toDataURL('image/png'));render();toast('Đã tải logo')
+  }catch(e){console.error(e);toast(ext==='ai'?'Không đọc được file AI này. Lưu lại với tùy chọn “Create PDF Compatible File” hoặc xuất SVG/PNG.':'Không đọc được file logo','err',8000)}}
 const nyImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 const NY_RED='#b10d16',NY_GOLD='#ffd84d',NY_FONT='"Times New Roman",Tinos,serif';
 // viết chữ căn giữa, tự xuống dòng và thu nhỏ cho vừa khung; trả về đáy của khối chữ
@@ -1511,21 +1532,38 @@ function nyText(g,t,cx,y,w,h,size,color,bold=true,mid=false){const f=nyFit(g,t,w
   g.fillStyle=color;g.textAlign='center';g.textBaseline='top';f.lines.forEach((l,i)=>g.fillText(l,cx,y+i*f.fs*1.2+f.fs*.1));return y+f.h}
 // cỡ chữ chung lớn nhất để mỗi dòng đã cho nằm trọn trên một dòng
 function nyOneLine(g,lines,w,size){g.font=`bold ${size}px ${NY_FONT}`;return Math.min(size,...lines.map(l=>size*w/Math.max(1,g.measureText(l).width)))}
-function nyEmblem(g,cx,y,s,logo){if(logo){const k=s/Math.max(logo.width,logo.height);g.drawImage(logo,cx-logo.width*k/2,y+(s-logo.height*k)/2,logo.width*k,logo.height*k);return}
+function nyEmblem(g,cx,y,s,logos){
+  if(logos.length){const sz=logos.map(l=>{const k=Math.min(s/l.height,s*1.8/l.width);return [l.width*k,l.height*k]}),gap=s*.3;let x=cx-(sz.reduce((t,a)=>t+a[0],0)+gap*(sz.length-1))/2;
+    logos.forEach((l,i)=>{g.drawImage(l,x,y+(s-sz[i][1])/2,sz[i][0],sz[i][1]);x+=sz[i][0]+gap});return}
   g.save();g.translate(cx-s/2,y);g.scale(s/24,s/24);g.strokeStyle=NY_GOLD;g.lineWidth=1.6;g.lineCap=g.lineJoin='round';
   g.stroke(new Path2D('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M8.500 14l2.5 2.500 4.5-5'));g.restore()}
-function nyFrame(g,x,y,w,h){g.fillStyle=NY_RED;g.fillRect(x,y,w,h);g.strokeStyle=NY_GOLD;g.lineWidth=w*.018;g.strokeRect(x+w*.03,y+w*.03,w*.94,h-w*.06);g.lineWidth=w*.005;g.strokeRect(x+w*.055,y+w*.055,w*.89,h-w*.11)}
+// r: cỡ tham chiếu cho độ dày viền (thẻ ngang dùng cạnh ngắn để viền không quá dày)
+function nyFrame(g,x,y,w,h,r=w){g.fillStyle=NY_RED;g.fillRect(x,y,w,h);g.strokeStyle=NY_GOLD;g.lineWidth=r*.018;g.strokeRect(x+r*.03,y+r*.03,w-r*.06,h-r*.06);g.lineWidth=r*.005;g.strokeRect(x+r*.055,y+r*.055,w-r*.11,h-r*.11)}
+// Bảng chỉ có 1 lĩnh vực: một khung ngang, chữ bên trái, mã QR lớn bên phải
+async function nyDrawWide(g,x,y,w,h,cap,nhom,logo){
+  nyFrame(g,x,y,w,h,h);const lx=x+w*.29,lw=w*.48;
+  nyEmblem(g,lx,y+h*.1,h*.19,logo);
+  nyText(g,'DANH MỤC\nTHỦ TỤC HÀNH CHÍNH',lx,y+h*.33,lw,h*.21,h*.085,NY_GOLD);
+  nyText(g,(/^lĩnh vực/i.test(nhom)?nhom:'Lĩnh vực '+nhom).toUpperCase(),lx,y+h*.57,lw,h*.33,h*.085,'#fff',true,true);
+  const q=Math.min(h*.66,w*.36),cx=x+w*.75,qy=y+(h-q-h*.13)/2;
+  g.fillStyle='#fff';g.fillRect(cx-q/2,qy,q,q);
+  g.drawImage(await nyImg(await qrUrl(lvUrl(cap,nhom),900)),cx-q*.47,qy+q*.03,q*.94,q*.94);
+  nyText(g,'QUÉT MÃ QR ĐỂ XEM THỦ TỤC',cx,qy+q+h*.04,q*1.15,h*.09,h*.055,NY_GOLD,true,true)}
+// Dải phản ánh, kiến nghị nằm ngang cuối bảng (khi bảng có ít lĩnh vực)
+function nyStrip(g,x,y,w,h){nyFrame(g,x,y,w,h,h);const head='TIẾP NHẬN PHẢN ÁNH, KIẾN NGHỊ\nVỀ QUY ĐỊNH HÀNH CHÍNH',pk=(nyCfg().pakn||'').trim();
+  if(!pk)return nyText(g,head,x+w/2,y+h*.12,w*.9,h*.76,h*.24,NY_GOLD,true,true);
+  nyText(g,head,x+w*.27,y+h*.12,w*.46,h*.76,h*.2,NY_GOLD,true,true);nyText(g,pk,x+w*.74,y+h*.12,w*.44,h*.76,h*.17,'#fff',false,true)}
 async function nyDrawCard(g,x,y,w,h,cap,nhom,logo){
   nyFrame(g,x,y,w,h);const cx=x+w/2;
   nyEmblem(g,cx,y+h*.05,h*.1,logo);
   nyText(g,'DANH MỤC\nTHỦ TỤC HÀNH CHÍNH',cx,y+h*.165,w*.84,h*.11,w*.075,NY_GOLD);
   nyText(g,(/^lĩnh vực/i.test(nhom)?nhom:'Lĩnh vực '+nhom).toUpperCase(),cx,y+h*.29,w*.82,h*.27,w*.072,'#fff',true,true);
-  const q=Math.min(w*.74,h*.33),qy=y+h*.568;
+  const q=Math.min(w*.68,h*.3),qy=y+h*.575;
   g.fillStyle='#fff';g.fillRect(cx-q/2,qy,q,q);
   g.drawImage(await nyImg(await qrUrl(lvUrl(cap,nhom),900)),cx-q*.47,qy+q*.03,q*.94,q*.94);
-  nyText(g,'QUÉT MÃ QR ĐỂ XEM THỦ TỤC',cx,qy+q,w*.82,y+h*.955-qy-q,w*.055,NY_GOLD,true,true)}
+  nyText(g,'QUÉT MÃ QR ĐỂ XEM THỦ TỤC',cx,qy+q+h*.022,w*.82,y+h*.958-qy-q-h*.022,w*.055,NY_GOLD,true,true)}
 const nyFile=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'_').slice(0,60);
-const nyLoadLogo=async()=>{const d=localStorage.getItem('ny_logo');return d?nyImg(d).catch(()=>null):null};
+const nyLoadLogo=async()=>(await Promise.all(['ny_logo','ny_logo2'].map(k=>{const d=localStorage.getItem(k);return d?nyImg(d).catch(()=>null):null}))).filter(Boolean);
 const nySave=(cv,name)=>cv.toBlob(b=>{if(!b)return toast('Trình duyệt không tạo được ảnh lớn. Hãy tải trên máy tính.','err');download(b,name);toast('Đã tải '+name)},'image/png');
 async function nyCard(i){if(!okBase()){TAB='cd';return render()}
   const n=nyGroups(NYU)[i],cv=document.createElement('canvas');cv.width=1600;cv.height=2400; // 20 × 30 cm ở 8 điểm/mm
@@ -1535,8 +1573,17 @@ async function nyBoard(save_){
   const gs=nyGroups(NYU),k=save_?5:1.2,W=900*k,H=600*k,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),logo=await nyLoadLogo();
   g.fillStyle='#fffdf5';g.fillRect(0,0,W,H);g.strokeStyle=NY_RED;g.lineWidth=W*.008;g.strokeRect(W*.006,W*.006,W*.988,H-W*.012);
   // tiêu đề luôn đúng 2 dòng, cỡ chữ tự co để không rơi chữ
-  const tt=['BẢNG NIÊM YẾT CÁC THỦ TỤC HÀNH CHÍNH THUỘC PHẠM VI GIẢI QUYẾT',`CỦA ${nyTitle(NYU).toUpperCase()}`],tf=nyOneLine(g,tt,W*.93,W*.03);
+  const unit=nyTitle(NYU).toUpperCase().split(/\s+[–—-]\s+(?=CÔNG AN TỈNH|CÔNG AN THÀNH PHỐ)/);
+  const tt=['BẢNG NIÊM YẾT CÁC THỦ TỤC HÀNH CHÍNH THUỘC PHẠM VI GIẢI QUYẾT','CỦA '+unit[0],...unit.slice(1)],tf=nyOneLine(g,tt,W*.93,W*.03);
   tt.forEach((l,i)=>nyText(g,l,W/2,H*.045+i*tf*1.35,W*.95,tf*1.25,tf,NY_RED));
+  const top=H*.045+tf*1.35*tt.length+H*.03,cap=NYU==='xa'?'xa':'tinh';
+  if(gs.length<=3){ // ít lĩnh vực: thẻ lĩnh vực phía trên, dải phản ánh phía dưới
+    const x0=W*.04,aw=W*.92,sh=H*.17,gap=H*.03,ch=H*.95-sh-gap-top;
+    if(gs.length===1)await nyDrawWide(g,x0,top,aw,ch,cap,gs[0],logo);
+    else{const cg=W*.025,cw=Math.min((aw-cg*(gs.length-1))/gs.length,ch/1.35);let x=(W-cw*gs.length-cg*(gs.length-1))/2;
+      for(const n of gs){await nyDrawCard(g,x,top,cw,ch,cap,n,logo);x+=cw+cg}}
+    nyStrip(g,x0,top+ch+gap,aw,sh)}
+  else{
   const n=gs.length+1,top=H*.045+tf*2.7+H*.03,aw=W*.94,ah=H*.965-top,gap=W*.012;let best={a:0};
   // chọn số cột để thẻ to nhất; thẻ cao từ 1,5 đến 1,75 lần bề rộng
   for(let col=1;col<=n;col++){const row=Math.ceil(n/col),mh=(ah-gap*(row-1))/row,w=Math.min((aw-gap*(col-1))/col,mh/1.5),h=Math.min(mh,w*1.75);if(w*h>best.a)best={a:w*h,w,h,col,row}}
@@ -1545,7 +1592,7 @@ async function nyBoard(save_){
     if(i<gs.length)await nyDrawCard(g,x,y,w,h,NYU==='xa'?'xa':'tinh',gs[i],logo);
     else{nyFrame(g,x,y,w,h);nyEmblem(g,x+w/2,y+h*.05,h*.1,logo);
       nyText(g,'TIẾP NHẬN PHẢN ÁNH, KIẾN NGHỊ VỀ QUY ĐỊNH HÀNH CHÍNH',x+w/2,y+h*.2,w*.82,h*.32,w*.08,NY_GOLD,true,true);
-      const pk=(nyCfg().pakn||'').trim();if(pk){const fs=Math.max(w*.052,nyOneLine(g,pk.split('\n'),w*.86,w*.065));nyText(g,pk,x+w/2,y+h*.57,w*.87,h*.36,fs,'#fff',false,true)}}}
+      const pk=(nyCfg().pakn||'').trim();if(pk){const fs=Math.max(w*.052,nyOneLine(g,pk.split('\n'),w*.86,w*.065));nyText(g,pk,x+w/2,y+h*.57,w*.87,h*.36,fs,'#fff',false,true)}}}}
   if(save_)return nySave(cv,`Bang_niem_yet_${nyFile(nyTitle(NYU))}_90x60cm.png`);
   const p=$('#nyprev');if(p){cv.style.cssText='width:100%;height:auto;border:1px solid var(--line);margin:8px 0';p.replaceChildren(cv)}}
 /* Trang công khai của một lĩnh vực (người dân quét QR trên bảng) */
