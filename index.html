@@ -405,6 +405,14 @@ const fbCfg=()=>{if(FB_CONFIG)return FB_CONFIG;const e=fbExt();if(e)return e;try
 
 /* ===== Lưu trữ: local hoặc Firestore (mỗi TTHC 1 tài liệu) ===== */
 const sent=new Map();
+// Trạng thái công khai của mã QR: pub/{id}__latest = {ver} hoặc {ver,bb} nếu TTHC đã bãi bỏ
+const bbText=x=>x.status!=='bb'?'':((x.ls||[]).filter(h=>h.act==='Bãi bỏ').pop()||{}).qd||'Bãi bỏ thủ công';
+const latestDoc=x=>x.status==='bb'?{ver:x.ver,bb:bbText(x)}:{ver:x.ver};
+const sentPub=new Map(); // bản __latest đã ghi; chưa có thì coi là chưa bãi bỏ
+function bbOps(b){return S.items.filter(x=>x.ver).map(x=>[x.id,JSON.stringify(latestDoc(x)),x]).filter(([id,j,x])=>j!==(sentPub.get(id)||JSON.stringify({ver:x.ver}))).map(([id,j,x])=>{b.set(db.collection('pub').doc(id+'__latest'),latestDoc(x));return [id,j]})}
+async function syncBB(){ // bổ sung cảnh báo cho TTHC đã bãi bỏ từ trước
+  try{const b=db.batch(),u=bbOps(b);if(!u.length)return;await b.commit();u.forEach(([k,j])=>sentPub.set(k,j))}catch(e){console.error(e);toast('Chưa cập nhật được cảnh báo bãi bỏ lên trang QR','err')}
+}
 const metaOf=()=>({nhom:S.nhom,qds:S.qds,cfg:S.cfg,title:S.title,order:S.items.map(x=>x.id)});
 async function save(){
   if(!db){localStorage.setItem('tthc_v1',JSON.stringify(S));return}
@@ -413,8 +421,9 @@ async function save(){
     if(sent.get('__meta')!==mj){b.set(db.collection('meta').doc('main'),{json:mj});n++}
     const upd=[];
     S.items.forEach(x=>{const j=JSON.stringify(x);if(sent.get(x.id)!==j){b.set(db.collection('items').doc(x.id),{json:j});upd.push([x.id,j]);n++}});
+    const bu=bbOps(b);n+=bu.length;
     if(!n)return;
-    await b.commit();sent.set('__meta',mj);upd.forEach(([k,j])=>sent.set(k,j));
+    await b.commit();sent.set('__meta',mj);upd.forEach(([k,j])=>sent.set(k,j));bu.forEach(([k,j])=>sentPub.set(k,j));
   }catch(e){console.error(e);alert('Lưu lên Firebase lỗi: '+(e.code||'')+' '+e.message+'\nKiểm tra tab Cài đặt (quy tắc Firestore, đăng nhập).')}
 }
 async function loadCloud(){
@@ -431,7 +440,7 @@ async function publishPub(x,v){ // bản công khai cho người quét QR: ai c�
   const base={id:x.id,ten:x.ten,cap:x.cap,nhom:x.nhom,tinh:tinhName()};
   const b=db.batch();
   b.set(db.collection('pub').doc(x.id+'__'+v.ver),{...base,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung});
-  b.set(db.collection('pub').doc(x.id+'__latest'),{ver:v.ver});
+  b.set(db.collection('pub').doc(x.id+'__latest'),latestDoc(x));
   await b.commit();
 }
 
@@ -473,14 +482,14 @@ async function replaceAll(target){
     if(o.ver){b.delete(pub(id+'__latest'));(o.vers||[]).forEach(v=>b.delete(pub(id+'__'+v.ver)))}});
   t.items.forEach(x=>{
     const j=JSON.stringify(x),o=old.get(x.id);if(cur.json.get(x.id)!==j)b.set(db.collection('items').doc(x.id),{json:j});
-    if((o?o.ver||0:0)===(x.ver||0))return;
+    if((o?o.ver||0:0)===(x.ver||0)){if(x.ver&&bbText(o)!==bbText(x))b.set(pub(x.id+'__latest'),latestDoc(x));return}
     if(!x.ver){b.delete(pub(x.id+'__latest'));return}
     (x.vers||[]).forEach(v=>b.set(pub(x.id+'__'+v.ver),{id:x.id,ten:x.ten,cap:x.cap,nhom:x.nhom,tinh:t.cfg.tinh||'Tuyên Quang',ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung}));
-    b.set(pub(x.id+'__latest'),{ver:x.ver});
+    b.set(pub(x.id+'__latest'),latestDoc(x));
   });
   b.set(db.collection('meta').doc('main'),{json:mj});
   await b.commit();
-  S=t;sent.clear();t.items.forEach(x=>sent.set(x.id,JSON.stringify(x)));sent.set('__meta',JSON.stringify(metaOf()));
+  S=t;sentPub.clear();t.items.forEach(x=>{if(x.ver)sentPub.set(x.id,JSON.stringify(latestDoc(x)))});sent.clear();t.items.forEach(x=>sent.set(x.id,JSON.stringify(x)));sent.set('__meta',JSON.stringify(metaOf()));
 }
 async function safeReplace(getTarget,label,done){ // lưu mốc hiện tại trước, nên thao tác này cũng quay lại được
   if(SNAP_BUSY)return;SNAP_BUSY=true;
@@ -665,8 +674,8 @@ function vTong(){
 }
 function vCho(){ // một bảng duy nhất: thay đổi trong đợt + TTHC chờ chấp nhận; chờ xếp trên
   const w=x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung);
-  const chg=S.items.filter(x=>x.tt||w(x)).sort((a,b)=>w(b)-w(a));const n=chg.filter(w).length;
-  return `<div class="box" id="cho"><h3>Chấp nhận &amp; sinh mã QR mới (còn ${n} thủ tục chờ)</h3><div class="mut">Bấm vào thủ tục, kiểm tra nội dung rồi chấp nhận. Xong thì chốt đợt công khai ở dưới.</div>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}','sua')"><td>${tagOf(x)}${x.status==='bb'?'':isDirty(x)&&!ndEmpty(x.noiDung)?' <span class="tag wait">chờ chấp nhận</span>':x.ver?' <span class="tag moi">đã có mã QR</span>':' <span class="tag nol">chưa có nội dung</span>'}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Chọn quyết định của Bộ ở mục 1 phía trên để nạp.</span>'}</div>`;
+  const chg=S.items.filter(x=>x.status!=='bb'&&(x.tt||w(x))).sort((a,b)=>w(b)-w(a));const n=chg.filter(w).length;
+  return `<div class="box" id="cho"><h3>Chấp nhận &amp; sinh mã QR mới (còn ${n} thủ tục chờ)</h3><div class="mut">Bấm vào thủ tục, kiểm tra nội dung rồi chấp nhận. Xong thì chốt đợt công khai ở dưới.</div>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}','sua')"><td>${tagOf(x)}${isDirty(x)&&!ndEmpty(x.noiDung)?' <span class="tag wait">chờ chấp nhận</span>':x.ver?' <span class="tag moi">đã có mã QR</span>':' <span class="tag nol">chưa có nội dung</span>'}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Không có thủ tục mới hoặc sửa đổi trong đợt này. Thủ tục bãi bỏ xem ở Danh mục và Lịch sử.</span>'}</div>`;
 }
 function vDot(){
   const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
@@ -1248,13 +1257,14 @@ async function viewPublic(id,ver){
   document.body.innerHTML=`<header><h1>Phần mềm Quản lý thủ tục hành chính</h1><p id="pubt">Thông tin công khai</p></header><main><div class="pubc box" id="pc">Đang tải…</div></main><footer id="foot"><b>Phần mềm Quản lý thủ tục hành chính</b><br>Tác giả: Nguyễn Việt Khánh - SĐT <a href="https://zalo.me/0328833388" target="_blank" rel="noopener">0328.833.388</a> (Zalo)</footer>`;
   const pc=()=>document.getElementById('pc');
   try{
-    let d=null,latest=ver;
-    if(db){const a=await db.collection('pub').doc(id+'__'+ver).get();d=a.exists?a.data():null;const l=await db.collection('pub').doc(id+'__latest').get();if(l.exists)latest=l.data().ver}
-    else{const l=JSON.parse(localStorage.getItem('tthc_v1')||'null');const x=l&&l.items.find(i=>i.id===id);const v=x&&(x.vers||[]).find(v=>v.ver===ver);if(v){d={ten:x.ten,cap:x.cap,nhom:x.nhom,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung};latest=x.ver}}
+    let d=null,latest=ver,bb='';
+    if(db){const a=await db.collection('pub').doc(id+'__'+ver).get();d=a.exists?a.data():null;const l=await db.collection('pub').doc(id+'__latest').get();if(l.exists){latest=l.data().ver;bb=l.data().bb||''}}
+    else{const l=JSON.parse(localStorage.getItem('tthc_v1')||'null');const x=l&&l.items.find(i=>i.id===id);const v=x&&(x.vers||[]).find(v=>v.ver===ver);if(v){d={ten:x.ten,cap:x.cap,nhom:x.nhom,ver:v.ver,ngay:v.ngay,qd:v.qd,noiDung:v.noiDung};latest=x.ver;bb=bbText(x)}}
     if(!d){pc().innerHTML='<b>Không tìm thấy nội dung.</b><div class="mut">Mã QR có thể đã hết hiệu lực hoặc chưa được phát hành.</div>'+(db?'':'<div class="warn">Trang này chưa kết nối Firebase nên chỉ đọc được dữ liệu lưu trên chính trình duyệt này. Người quản trị cần cấu hình Firebase và đưa file firebase-config.js (tạo ở tab Cài đặt) lên cùng thư mục với index.html.</div>');return}
     const nd=d.noiDung||{};
     document.getElementById('pubt').textContent=`Công an tỉnh ${d.tinh||'Tuyên Quang'} • Thông tin công khai`;
     pc().innerHTML=`<h2>${esc(d.ten)}</h2><div class="mut">${d.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(d.nhom)} • Phiên bản ${d.ver} (${esc(d.ngay)}) • ${esc(d.qd||'')}</div>
+    ${bb?`<div class="err"><b>Thủ tục đã bị bãi bỏ${bb==='Bãi bỏ thủ công'?'':' theo '+esc(bb)}.</b><br>Nội dung dưới đây chỉ để tham khảo, không còn áp dụng.</div>`:''}
     ${latest>d.ver?`<div class="warn">Đã có phiên bản mới hơn (v${latest}). <a href="#/xem/${esc(id)}/${latest}" onclick="setTimeout(()=>location.reload(),50)">Xem bản mới nhất</a></div>`:''}
     ${NDF.map(([k,t])=>(nd[k]||'').trim()?`<div class="f"><b>${t}</b><div>${esc(nd[k])}</div></div>`:'').join('')||'<div class="mut">Chưa có nội dung.</div>'}`;
   }catch(e){pc().innerHTML=`<div class="err">Không tải được nội dung: ${esc(e.code||e.message)}</div>`}
@@ -1405,7 +1415,7 @@ async function boot(){
   auth.onAuthStateChanged(async u=>{USER=u;if(!u){renderLogin();return}
     $('#app').innerHTML='<div class="box">Đang tải dữ liệu…</div>';
     try{await loadCloud()}catch(e){$('#app').innerHTML=`<div class="err">Không tải được dữ liệu: ${esc(e.code||e.message)}${e.code==='permission-denied'?'<br>Chưa dán/publish quy tắc Firestore (Cài đặt, bước 6).':''}</div><button class="b alt" onclick="auth.signOut()">Đăng xuất</button>`;return}
-    render()});
+    render();syncBB()});
 }
 boot();
 </script>
