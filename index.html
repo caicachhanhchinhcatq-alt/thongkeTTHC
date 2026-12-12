@@ -273,7 +273,7 @@ nav button .s{display:none}
  nav button .l{display:none}nav button .s{display:inline}
  nav button.on{background:color-mix(in srgb,var(--ac) 15%,transparent);color:var(--ac);box-shadow:none;font-weight:700}
  body:has(#nav):not(.lg) main{padding-bottom:96px}
- body:has(#nav):not(.lg) #foot{padding-bottom:90px}
+ body:has(#nav):not(.lg) #foot{padding-bottom:calc(112px + env(safe-area-inset-bottom))} /* chừa đủ thanh tab để thấy trọn dòng tác giả */
 }
 /* Vòng 34: khóa phóng to / dịch chuyển khi chạm + kéo xuống để làm mới */
 html{touch-action:pan-x pan-y;overscroll-behavior-y:contain;-webkit-text-size-adjust:100%}
@@ -283,6 +283,21 @@ body{overflow-x:clip;overscroll-behavior-y:contain}
 #ptr.rdy svg{transform:rotate(180deg)}
 #ptr.ld svg{animation:ptrspin .8s linear infinite}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
+/* Vòng 52: điện thoại – Danh mục hiển thị dạng thẻ, không kéo ngang, cuộn một lớp theo trang */
+@media(max-width:699px){
+ #app .tw:has(table.dmt){max-height:none;overflow:visible}
+ .tw:has(table.dmt){overflow-x:hidden}
+ table.dmt,table.dmt tbody,table.dmt tr.g,table.dmt tr.g td,table.dmt tr:not(.g):not(.click) td{display:block}
+ table.dmt{min-width:0;width:100%}
+ table.dmt colgroup,table.dmt tr:has(th){display:none}
+ table.dmt tr.click:not(.g){display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:6px;padding:8px 8px 8px 2px;border-bottom:1px solid var(--line)}
+ table.dmt tr.click:not(.g) td{display:block;padding:1px 0;border:0;background:none!important;text-align:left!important;min-width:0;overflow-wrap:anywhere;grid-column:2}
+ table.dmt tr.click:not(.g) td:first-child{grid-column:1;grid-row:1/span 4;text-align:center!important}
+ table.dmt tr.click:not(.g) td:nth-child(6){grid-column:3;grid-row:1/span 4;text-align:center!important}
+ table.dmt td:empty{display:none!important}
+ table.dmt tr.click:not(.g) td:nth-child(5):not(:empty)::before{content:"Văn bản thay đổi: ";color:var(--mut);font-size:12px}
+ table.dmt .qrs{width:56px;height:56px}
+}
 </style>
 </head>
 <body>
@@ -846,21 +861,37 @@ function classifyHttp(st,msg,detail){
   if(st>=500)return new AIErr('server','Máy chủ Gemini đang quá tải/lỗi ('+st+')','Thường là tạm thời. Bấm thử lại sau ít phút.',detail);
   return new AIErr('http','Lỗi HTTP '+st,m,detail);
 }
+/* Nhiều API key: mỗi key kèm tên tài khoản; key đang dùng hết hạn mức/bị từ chối thì chuyển key kế tiếp */
+function gkList(){try{const l=JSON.parse(localStorage.getItem('gemini_keys'));if(Array.isArray(l))return l}catch(e){}const k=localStorage.getItem('gemini_key');return k?[{name:'',key:k}]:[]}
+const gkCur=n=>{const i=+localStorage.getItem('gemini_cur')||0;return i<n?i:0};
+const gkName=(l,i)=>l[i].name||'API số '+(i+1);
+const gkRow=(k,using)=>`<div class="row gkr" style="margin-bottom:6px"><input class="gkn" placeholder="Tên tài khoản (vd: abc@gmail.com)" value="${esc(k.name)}" style="min-width:240px"><input type="password" class="gkk" placeholder="Gemini API key" value="${esc(k.key)}" style="min-width:260px">${using?'<span class="tag moi">đang dùng</span>':''}<button class="b alt" onclick="this.parentElement.remove()">Xóa</button></div>`;
+function gkBox(){const l=gkList(),c=gkCur(l.length);return `<div id="gkl">${(l.length?l:[{name:'',key:''}]).map((k,i)=>gkRow(k,l.length>1&&i===c)).join('')}</div>`}
+function gkAdd(){$('#gkl').insertAdjacentHTML('beforeend',gkRow({name:'',key:''}))}
+function gkSave(){
+  const old=gkList(),curKey=(old[gkCur(old.length)]||{}).key;
+  const l=[...document.querySelectorAll('.gkr')].map(r=>({name:r.querySelector('.gkn').value.trim(),key:r.querySelector('.gkk').value.trim()})).filter(k=>k.key);
+  localStorage.setItem('gemini_keys',JSON.stringify(l));localStorage.setItem('gemini_cur',Math.max(0,l.findIndex(k=>k.key===curKey)));localStorage.removeItem('gemini_key');
+  localStorage.setItem('gemini_model',$('#gm').value.trim());render();toast(`Đã lưu ${l.length} API key và model Gemini`);
+}
 async function gem(parts,say){
-  const key=localStorage.getItem('gemini_key')||'';if(!key)throw new AIErr('nokey','Chưa nhập Gemini API key','Vào tab Cài đặt, dán key rồi bấm Lưu.');
+  const keys=gkList(),tried=new Set();if(!keys.length)throw new AIErr('nokey','Chưa nhập Gemini API key','Vào tab Cài đặt, dán key rồi bấm Lưu.');
   const model=localStorage.getItem('gemini_model')||'gemini-2.5-flash';
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
   let temp=0;const mkBody=()=>JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:temp,maxOutputTokens:65536,...(/2\.5-flash/.test(model)?{thinkingConfig:{thinkingBudget:0}}:{})}});
   let last;
   for(let a=0;a<3;a++){
     if(a){say&&say(`Thử lại lần ${a}/2 …`);await sleep(a*6000)}
+    const ki=gkCur(keys.length),url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keys[ki].key)}`;
     const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),240000);let rs,txt;
     try{rs=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:mkBody(),signal:ctl.signal});txt=await rs.text()}
     catch(e){clearTimeout(tm);last=e.name==='AbortError'?new AIErr('timeout','Quá thời gian chờ (4 phút)','Quyết định nhiều trang có thể đọc lâu. Thử lại hoặc tách nhỏ file.',`model=${model}`):new AIErr('network','Không kết nối được tới Gemini','Kiểm tra mạng/VPN/tường lửa; một số mạng nội bộ chặn generativelanguage.googleapis.com.',`${e.name}: ${e.message}`);continue}
     clearTimeout(tm);
     let j=null;try{j=JSON.parse(txt)}catch(e){}
     const det=`HTTP ${rs.status} • model=${model} • phản hồi: ${txt.slice(0,700)}`;
-    if(!rs.ok){last=classifyHttp(rs.status,j&&j.error&&j.error.message,det);if(['quota','server'].includes(last.kind))continue;throw last}
+    if(!rs.ok){last=classifyHttp(rs.status,j&&j.error&&j.error.message,det+' • tài khoản: '+gkName(keys,ki));
+      if(['quota','key','perm'].includes(last.kind)){tried.add(ki);const next=keys.map((_,n)=>(ki+1+n)%keys.length).find(i=>!tried.has(i));
+        if(next!==undefined){if(gkCur(keys.length)===ki){localStorage.setItem('gemini_cur',next);toast(`“${gkName(keys,ki)}” ${last.kind==='quota'?'hết hạn mức':'bị từ chối key'}, chuyển sang “${gkName(keys,next)}”`,'warn',7000)}a--;continue}}
+      if(['quota','server'].includes(last.kind))continue;throw last}
     const c=j&&j.candidates&&j.candidates[0];
     const meta=`finishReason=${c&&c.finishReason} • token vào=${j&&j.usageMetadata&&j.usageMetadata.promptTokenCount} • token ra=${j&&j.usageMetadata&&j.usageMetadata.candidatesTokenCount} • model=${model}`;
     if(j&&j.promptFeedback&&j.promptFeedback.blockReason)throw new AIErr('blocked','Gemini chặn nội dung ('+j.promptFeedback.blockReason+')','Thử lại, hoặc chia nhỏ tài liệu.',meta);
@@ -1371,7 +1402,7 @@ function wipeAll(){
 function vCd(){
   return `<div class="box"><h3>Giao diện</h3><div class="mut" style="margin-bottom:10px">Chọn 1 trong 10 phong cách màu (áp dụng cả màn hình đăng nhập, lưu trên trình duyệt này).</div>${themeSw(false)}</div>
   <div class="box" id="inst"><h3>Cài ứng dụng ra màn hình</h3><div class="row"><button class="b" onclick="installApp()">Cài ứng dụng</button></div><div class="mut" style="margin-top:8px">• <b>Máy tính (Chrome/Edge):</b> bấm nút trên, hoặc biểu tượng cài đặt ở cuối thanh địa chỉ.<br>• <b>Android (Chrome):</b> menu ⋮ → “Cài đặt ứng dụng” / “Thêm vào màn hình chính”.<br>• <b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào Màn hình chính”.<br>Cần mở bằng địa chỉ https (GitHub Pages). Muốn cài như app thật thì để file <code>sw.js</code> cạnh <code>index.html</code>.</div></div>
-  <div class="box"><h3>Gemini (đọc quyết định)</h3><div class="row"><input type="password" id="gk" placeholder="Gemini API key" value="${esc(localStorage.getItem('gemini_key')||'')}" style="min-width:300px"><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="localStorage.setItem('gemini_key',$('#gk').value.trim());localStorage.setItem('gemini_model',$('#gm').value.trim());toast('Đã lưu khóa và model Gemini')">Lưu</button></div><div class="mut">Key và tên model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
+  <div class="box"><h3>Gemini (đọc quyết định)</h3>${gkBox()}<div class="row"><button class="b alt" onclick="gkAdd()">+ Thêm API</button><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="gkSave()">Lưu</button></div><div class="mut">Key đang dùng hết hạn mức hoặc bị từ chối thì phần mềm tự chuyển sang key kế tiếp. Hạn mức tính theo dự án Google, nên hai key cùng một dự án dùng chung hạn mức. Tên tài khoản, key và model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
   <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render();toast(S.cfg.baseUrl?'Đã lưu địa chỉ website':'Đã xóa địa chỉ website – dùng địa chỉ trang hiện tại')">Lưu</button></div>
   <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
   <div class="box"><h3>Firebase: đồng bộ, đăng nhập, trang xem công khai</h3>
