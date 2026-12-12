@@ -748,14 +748,15 @@ function previewMa(){
 }
 function applyMa(){MA_PLAN.forEach(([x,m])=>{x.ma=m});const n=MA_PLAN.length;MA_PLAN=[];save();render();toast('Đã gán '+n+' mã TTHC')}
 function edit(id,tab){
-  tab=tab||(id?'xem':'sua');
   const x=id?S.items.find(i=>i.id===id):{id:'',cap:'tinh',nhom:(S.nhom.tinh||[])[0],ten:'',qd:'',linhVuc:'',ma:'',tt:'',status:'hh',ls:[],noiDung:{},ver:0,vers:[]};
+  tab=tab||(!id||(isDirty(x)&&!ndEmpty(x.noiDung))?'sua':'xem'); // đang chờ chấp nhận → mở luôn tab Chỉnh sửa
   window._ed=x;const lv=lastVer(x);
   const fields=NDF.map(([k,t])=>{const cur=(x.noiDung||{})[k]||'',old=lv?(lv.noiDung[k]||''):'';const ch=lv&&cur.trim()!==old.trim();
     return `<label>${t}${ch?' <span class="tag sua">đã đổi so với bản đang công khai</span>':''}</label><textarea class="${ch?'chg':''}" rows="${Math.min(10,Math.max(2,cur.split('\n').length+1))}" data-f="${k}">${esc(cur)}</textarea>${ch?`<details><summary class="mut">Bản đang công khai (v${lv.ver})</summary><div class="hist" style="white-space:pre-wrap">${esc(old)||'(trống)'}</div><button class="b sm alt" onclick="oldField('${k}')">↶ Lấy lại bản cũ</button></details>`:''}`}).join('');
   $('#dlg').innerHTML=`<div class="dl" style="overflow:auto;max-height:90vh"><h3 style="margin:0">${id?'Thủ tục hành chính':'Thêm TTHC'} ${tagOf(x)}</h3>
   ${id?`<div class="dtabs"><button id="dt_xem" class="${tab==='xem'?'on':''}" onclick="dTab('xem')">Xem nội dung</button><button id="dt_sua" class="${tab==='sua'?'on':''}" onclick="dTab('sua')">Chỉnh sửa</button></div><div class="dv" id="dv_xem" ${tab==='xem'?'':'hidden'}></div>`:''}
   <div id="dv_sua" ${id&&tab==='xem'?'hidden':''}>
+  <div class="row"><button class="b" onclick="doAccept()">Chấp nhận &amp; sinh mã QR ${x.ver?'mới (v'+(x.ver+1)+')':'(v1)'}</button><span class="mut">Mỗi lần chấp nhận tạo một phiên bản và một mã QR mới; mã QR cũ vẫn xem được bản cũ và có báo “đã có bản mới”.</span></div>
   <label>Tên thủ tục hành chính</label><input id="e_ten" value="${esc(x.ten)}">
   <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div><label>Cấp</label><select id="e_cap" ${id?'disabled':''} onchange="var n=document.getElementById('e_nhom');n.innerHTML=nhomOpts(this.value,'');n.dataset.prev=n.value"><option value="tinh" ${x.cap==='tinh'?'selected':''}>Cấp tỉnh</option><option value="xa" ${x.cap==='xa'?'selected':''}>Cấp xã</option></select></div>
   <div><label>Nhóm lĩnh vực (cột Nhóm)</label><select id="e_nhom" data-prev="${esc(x.nhom)}" onchange="pickNhomD(this)">${nhomOpts(x.cap,x.nhom)}</select></div></div>
@@ -767,7 +768,6 @@ function edit(id,tab){
    ${fields}</div>
   <div class="box" style="background:#f7fbf9"><b>Mã QR</b>
    <div class="row" style="margin-top:6px">${x.ver?`<img id="e_qr" class="qrb"><div><div>Phiên bản đang công khai: <b>v${x.ver}</b> (${esc(lv.ngay)})</div><div class="mut" style="word-break:break-all">${esc(pubUrl(x))}</div><button class="b alt sm" onclick="dlQR()">Tải mã QR (PNG)</button></div>`:'<span class="mut">Chưa phát hành. Nhập nội dung rồi bấm “Chấp nhận &amp; sinh mã QR”.</span>'}</div>
-   <div class="row"><button class="b" onclick="doAccept()">Chấp nhận &amp; sinh mã QR ${x.ver?'mới (v'+(x.ver+1)+')':'(v1)'}</button><span class="mut">Mỗi lần chấp nhận tạo một phiên bản và một mã QR mới; mã QR cũ vẫn xem được bản cũ và có báo “đã có bản mới”.</span></div>
    ${(x.vers||[]).length?`<div class="mut" style="margin-top:6px">Các phiên bản:</div>${x.vers.slice().reverse().map(v=>`<div class="hist">• v${v.ver} – ${esc(v.ngay)} – ${esc(v.qd)} <a href="${esc(pubUrl(x,v.ver))}" target="_blank">mở</a></div>`).join('')}`:''}</div>
   ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
   <div class="row" style="margin-top:14px"><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div></div>`;
