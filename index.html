@@ -663,6 +663,11 @@ function vTong(){
   <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
   ${qdBox()}`;
 }
+function vCho(){ // một bảng duy nhất: thay đổi trong đợt + TTHC chờ chấp nhận; chờ xếp trên
+  const w=x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung);
+  const chg=S.items.filter(x=>x.tt||w(x)).sort((a,b)=>w(b)-w(a));const n=chg.filter(w).length;
+  return `<div class="box" id="cho"><h3>Chấp nhận &amp; sinh mã QR mới (còn ${n} thủ tục chờ)</h3><div class="mut">Bấm vào thủ tục, kiểm tra nội dung rồi chấp nhận. Xong thì chốt đợt công khai ở dưới.</div>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}','sua')"><td>${tagOf(x)}${x.status==='bb'?'':isDirty(x)&&!ndEmpty(x.noiDung)?' <span class="tag wait">chờ chấp nhận</span>':x.ver?' <span class="tag moi">đã có mã QR</span>':' <span class="tag nol">chưa có nội dung</span>'}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Chọn quyết định của Bộ ở mục 1 phía trên để nạp.</span>'}</div>`;
+}
 function vDot(){
   const c=counts(S);const truoc=c.hh-c.moi+c.bb;const chg=S.items.filter(x=>x.tt);
   const line=k=>`${k.hh-k.moi+k.bb} (trước) + ${k.moi} mới − ${k.bb} bãi bỏ = <b>${k.hh}</b> hiện hành`;
@@ -670,8 +675,7 @@ function vDot(){
    <div>Toàn bộ: ${truoc} (trước) + ${c.moi} mới − ${c.bb} bãi bỏ = <b>${c.hh}</b> hiện hành</div>
    <div>Cấp tỉnh: ${line(c.tinh)}</div><div>Cấp xã: ${line(c.xa)}</div>
    <div class="mut" style="margin-top:6px">Số “trước” là số của lần công khai gần nhất. Bấm “Chốt đợt công khai” sau khi quyết định công khai được ban hành để bắt đầu đợt mới.</div>
-   <div class="row" style="margin-top:8px"><button class="b" onclick="chot()" ${chg.length?'':'disabled'}>Chốt đợt công khai</button></div></div>
-  <div class="box"><h3>Thủ tục mới, thay đổi trong đợt này (${chg.length})</h3>${chg.length?`<div class="tw"><table><tr><th>Trạng thái</th><th>Cấp</th><th>Tên TTHC</th><th>Căn cứ văn bản</th></tr>${chg.map(x=>`<tr class="click" onclick="edit('${x.id}','sua')"><td>${tagOf(x)}${x.status==='bb'?'':isDirty(x)&&!ndEmpty(x.noiDung)?' <span class="tag wait">chờ chấp nhận</span>':x.ver?' <span class="tag moi">đã có mã QR</span>':' <span class="tag nol">chưa có nội dung</span>'}</td><td>${x.cap==='tinh'?'Tỉnh':'Xã'}</td><td>${esc(x.ten)}</td><td>${(x.ls||[]).filter(h=>!h.dot).map(h=>esc(h.qd)).join('<br>')}</td></tr>`).join('')}</table></div>`:'<span class="mut">Chưa có thay đổi nào. Chọn quyết định của Bộ ở mục 1 phía trên để nạp.</span>'}</div>`;
+   <div class="row" style="margin-top:8px"><button class="b" onclick="chot()" ${chg.length?'':'disabled'}>Chốt đợt công khai</button></div></div>`;
 }
 function chot(){
   if(!confirm('Chốt đợt công khai? Các nhãn Mới / Sửa đổi / Bãi bỏ sẽ được xóa để bắt đầu đợt mới.'))return;
@@ -1090,7 +1094,7 @@ function vImp(){
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
-  return h+vDot()+vSnaps();
+  return h+vCho()+vDot()+vSnaps();
 }
 async function applyR(){
   if(SNAP_BUSY)return;const cur=R;SNAP_BUSY=true;
@@ -1117,7 +1121,7 @@ async function applyR(){
   (qd.imps=qd.imps||[]).push({at:Date.now(),by:USER?(USER.email||'').replace('@tthc.local',''):'',moi:nM,sua:nS,bb:nB,truoc:b4,sau:liveN(),ds}); // nhật ký lần import này (hiện ở tab Lịch sử)
   const line=`Căn cứ ${qdText(res.so_qd,res.ngay)} của Bộ trưởng Bộ Công an ${(res.ve_viec||'').replace(/^V\/?v\s*/i,'về việc ').replace(/^Về việc/,'về việc')};`;
   const ls=S.cfg.canCu.split('\n');if(!ls.some(l=>l.includes(res.so_qd))){const k=ls.findIndex(l=>/^Xét đề nghị/.test(l));k<0?ls.push(line):ls.splice(k,0,line);S.cfg.canCu=ls.join('\n')}
-  save();R=null;TAB='dm';FILTER='wait';render();toast(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận”: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`,'ok',9000);
+  save();R=null;render();$('#cho').scrollIntoView();toast(`Đã áp dụng: ${nM} thêm mới, ${nS} sửa đổi, ${nB} bãi bỏ.\nCác TTHC mới/sửa đổi đang “chờ chấp nhận” ở bảng ngay đây: mở từng TTHC, kiểm tra nội dung (mục đã đổi được tô vàng, có thể lấy lại bản cũ) rồi bấm “Chấp nhận & sinh mã QR”.`,'ok',9000);
 }
 
 /* ===== Xuất văn bản (thể thức Nghị định 30/2020/NĐ-CP) ===== */
