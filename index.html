@@ -504,11 +504,12 @@ async function loadSnaps(){
   catch(e){SNAPS=[];SNAP_ERR=e.code||e.message}
   SNAP_BUSY=false;if(TAB==='imp')render();
 }
+let SNAPOPEN=false; // khối Lịch sử import: mặc định thu gọn, giữ trạng thái khi vẽ lại
 function vSnaps(){
   if(!SNAPS)setTimeout(loadSnaps);
   const body=!SNAPS?'<span class="mut">Đang tải…</span>':SNAP_ERR?`<div class="err">${esc(SNAP_ERR)}</div><button class="b alt sm" onclick="SNAPS=null;render()">Thử lại</button>`:!SNAPS.length?'<span class="mut">Chưa có mốc nào. Mốc được lưu từ lần import tiếp theo.</span>'
     :`<div class="tw"><table><tr><th>Thao tác</th><th>Thời điểm</th><th>Người làm</th><th>Số TTHC khi đó</th><th></th></tr>${SNAPS.map((h,i)=>`<tr><td>${esc(h.label)}</td><td>${snapTime(h.at)}</td><td>${esc(h.by)}</td><td>${h.count}</td><td><button class="b sm alt" onclick="backTo(${i})">Quay về trước lần này</button></td></tr>`).join('')}</table></div>`;
-  return `<div class="box"><h3>Lịch sử import – quay về mốc cũ</h3>${body}</div>`;
+  return `<details class="box" ${SNAPOPEN?'open':''} ontoggle="SNAPOPEN=this.open"><summary style="cursor:pointer"><h3 style="display:inline">Lịch sử import – quay về mốc cũ</h3></summary>${body}</details>`;
 }
 function backTo(i){
   const h=SNAPS[i];
@@ -1101,7 +1102,7 @@ function vImp(){
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
       ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
-    h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng vào danh mục</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
+    h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
   return h+vCho()+vDot()+vSnaps();
 }
