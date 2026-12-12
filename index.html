@@ -298,6 +298,13 @@ body{overflow-x:clip;overscroll-behavior-y:contain}
  table.dmt tr.click:not(.g) td:nth-child(5):not(:empty)::before{content:"Văn bản thay đổi: ";color:var(--mut);font-size:12px}
  table.dmt .qrs{width:56px;height:56px}
 }
+/* Vòng 53: nút trong hộp thủ tục luôn nổi ở đáy; nút lên đầu trang */
+.dl{padding-bottom:0!important}
+.dl .acts{position:sticky;bottom:0;z-index:5;margin-top:14px;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.dl .acts .up{flex:0 0 auto!important;width:46px}
+@media(max-width:700px){dialog .dl{max-height:100dvh!important;box-sizing:border-box}}
+#totop{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));width:46px;height:46px;padding:0;border-radius:50%;z-index:45;font-size:20px;box-shadow:0 4px 14px #0005}
+@media(max-width:899px){body:has(#nav):not(.lg) #totop{bottom:calc(100px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -800,7 +807,7 @@ function edit(id,tab){
    ${fields}</div>
   
   ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
-  <div class="row" style="margin-top:14px"><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div></div>`;
+  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div></div>`;
   if(id)$('#dv_xem').innerHTML=viewPane();
   $('#dlg').showModal();if(x.ver)qrUrl(pubUrl(x),220).then(u=>{const im=$('#e_qr');if(im)im.src=u});
 }
@@ -812,7 +819,7 @@ function viewPane(){ // nội dung thủ tục dạng đọc, dựng từ giá t
   return `<h4 style="margin:6px 0 4px">${esc(v('e_ten'))}</h4><div class="mut">${meta}</div>${v('e_lv')?`<div class="mut">Lĩnh vực: ${esc(v('e_lv'))}</div>`:''}${v('e_ma')?`<div class="mut">Mã TTHC: ${esc(v('e_ma'))}</div>`:''}
   <div class="mut">${x.ver?`Đang công khai: v${x.ver}${isDirty(x)?' • có thay đổi chờ chấp nhận':''}`:'Chưa phát hành mã QR'}</div>
   ${body||'<div class="mut" style="margin:14px 0">Chưa có nội dung. Chuyển sang tab “Chỉnh sửa” để nhập hoặc điền từ file.</div>'}
-  <div class="row" style="margin-top:14px"><button class="b" onclick="dTab('sua')">Chỉnh sửa</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button></div>`;
+  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="dTab('sua')">Chỉnh sửa</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button></div>`;
 }
 function dTab(t){
   const xem=t==='xem';if(xem)$('#dv_xem').innerHTML=viewPane();
@@ -1478,6 +1485,12 @@ boot();
   });
   addEventListener('touchcancel',()=>{on=false;reset()});
 })();
+</script>
+<script>
+/* Vòng 53: cuộn dài thì hiện nút ↑ về đầu trang (cả trang quét QR) */
+(function(){const t=document.createElement('button');t.id='totop';t.className='b';t.textContent='↑';t.hidden=true;t.setAttribute('aria-label','Lên đầu trang');
+  t.onclick=()=>scrollTo({top:0,behavior:'smooth'});
+  addEventListener('scroll',()=>{if(!t.isConnected)document.body.appendChild(t);t.hidden=scrollY<500},{passive:true});})();
 </script>
 </body>
 </html>
