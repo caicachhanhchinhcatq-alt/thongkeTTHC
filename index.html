@@ -705,7 +705,7 @@ function vDm(){
     const g=x.nhom;if(g!==last){const gk=x.cap+'|'+g,op=OPEN.has(gk);h+=`<tr class="g${DMALL?'':' click'}"${DMALL?'':` data-k="${esc(gk)}" onclick="togG(this.dataset.k)"`}><td colspan="6">${DMALL?'':(op?'▾ ':'▸ ')}${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
     if(!DMALL&&!OPEN.has(x.cap+'|'+g))return;n++;
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
-    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ghiCap?`<div class="mut">${esc(x.ghiCap)}</div>`:''}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
+    h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ghiCap?`<div class="mut">${esc(kemCQ(x.ghiCap,(x.noiDung||{}).coQuan))}</div>`:''}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
   const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>`;
   const chk=`<label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${DMALL?'checked':''} onchange="DMALL=this.checked;render()"> Xem hết các thủ tục</label>`,cnt=`<span class="mut">${DMALL?list.length+' TTHC':new Set(list.map(x=>x.cap+'|'+x.nhom)).size+' lĩnh vực / '+list.length+' TTHC'}</span>`;
   const tbl=`<div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
@@ -778,7 +778,7 @@ function edit(id,tab){
 function viewPane(){ // nội dung thủ tục dạng đọc, dựng từ giá trị đang có trong form (kể cả phần chưa lưu)
   const x=window._ed,v=id=>{const e=document.getElementById(id);return e?e.value.trim():''},nd={};
   document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>nd[t.dataset.f]=t.value);
-  const meta=[x.ghiCap||(x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'),v('e_nhom'),v('e_qd')].filter(Boolean).map(esc).join(' • ');
+  const meta=[kemCQ(x.ghiCap,nd.coQuan)||(x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'),v('e_nhom'),v('e_qd')].filter(Boolean).map(esc).join(' • ');
   const body=NDF.map(([k,t])=>(nd[k]||'').trim()?`<div class="f"><b>${t}</b><div>${esc(nd[k])}</div></div>`:'').join('');
   return `<h4 style="margin:6px 0 4px">${esc(v('e_ten'))}</h4><div class="mut">${meta}</div>${v('e_lv')?`<div class="mut">Lĩnh vực: ${esc(v('e_lv'))}</div>`:''}${v('e_ma')?`<div class="mut">Mã TTHC: ${esc(v('e_ma'))}</div>`:''}
   <div class="mut">${x.ver?`Đang công khai: v${x.ver}${isDirty(x)?' • có thay đổi chờ chấp nhận':''}`:'Chưa phát hành mã QR'}</div>
@@ -995,6 +995,12 @@ function cauCap(cq,cap){
   t=t.replace(/[,;]\s*(?:và\s+)?(?=cấp (?:tỉnh|xã)[^,;]*(?:\([^)]*\))?$)/i,' và ');
   return 'Thủ tục được quy định thực hiện ở '+t[0].toLowerCase()+t.slice(1);
 }
+/* Câu có cấp Trung ương mà chưa nêu cơ quan → bổ sung mục “Cơ quan giải quyết” trong nội dung TTHC */
+function kemCQ(cau,cq){
+  if(!cau||cau.includes('(')||!cau.startsWith('Thủ tục')||!cau.includes('Trung ương'))return cau||'';
+  const ds=String(cq||'').replace(/¶/g,'').split(/\n+/).map(l=>l.replace(/^\s*[-+•–]\s*/,'').replace(/[\s.;]+$/,'').replace(/\s{2,}/g,' ')).filter(Boolean);
+  return ds.length?cau+' ('+ds.join('; ')+')':cau;
+}
 /* Chỉ lưu câu này vào danh mục khi thủ tục thực hiện ở cả Trung ương và địa phương */
 const nhieuCap=cq=>{const t=String(cq||'').normalize('NFC');return /trung ương/i.test(t)&&/cấp tỉnh|công an tỉnh|cấp xã|công an (xã|phường|đặc khu)/i.test(t)?cauCap(t):''};
 /* Cơ quan thực hiện chỉ là UBND (không có Công an) → gợi ý bỏ qua, người dùng vẫn đổi được */
@@ -1078,7 +1084,7 @@ function vImp(){
     h+=order.map(r=>{const it=r.src;const cls=r.val==='skip'?'skip':(r.need&&r.val===''?'need':'');
       const wantNd=((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip';
       const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?noiSum(r):r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
-      return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)}</h4><div class="mut">${esc(cauCap(it.co_quan,r.cap))}${it.ma_tthc?' • Mã TTHC: '+esc(it.ma_tthc):''}</div>
+      return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)}</h4><div class="mut">${esc(kemCQ(cauCap(it.co_quan,r.cap),r.nd&&r.nd.coQuan))}${it.ma_tthc?' • Mã TTHC: '+esc(it.ma_tthc):''}</div>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
       ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
