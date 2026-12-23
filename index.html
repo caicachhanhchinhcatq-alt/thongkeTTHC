@@ -15,8 +15,6 @@ Minimum version required to store current data is: `+i+`.
 `);let s=En(t,e,o),u=et.getSymbolSize(t),c=new cn(u);return hn(c,t),pn(c),wn(c,t),Bt(c,e,0),t>=7&&mn(c,t),yn(c,s),isNaN(r)&&(r=At.getBestMask(c,Bt.bind(null,c,e))),At.applyMask(r,c),Bt(c,e,r),{modules:c,version:t,errorCorrectionLevel:e,maskPattern:r,segments:o}}Ne.create=function(t,e){if(typeof t>"u"||t==="")throw new Error("No input text");let r=Et.M,o,i;return typeof e<"u"&&(r=Et.from(e.errorCorrectionLevel,Et.M),o=tt.from(e.version),i=At.from(e.maskPattern),e.toSJISFunc&&et.setToSJISFunction(e.toSJISFunc)),Bn(t,o,r,i)}});var Nt=g(L=>{function Me(n){if(typeof n=="number"&&(n=n.toString()),typeof n!="string")throw new Error("Color should be defined as hex string");let t=n.slice().replace("#","").split("");if(t.length<3||t.length===5||t.length>8)throw new Error("Invalid hex color: "+n);(t.length===3||t.length===4)&&(t=Array.prototype.concat.apply([],t.map(function(r){return[r,r]}))),t.length===6&&t.push("F","F");let e=parseInt(t.join(""),16);return{r:e>>24&255,g:e>>16&255,b:e>>8&255,a:e&255,hex:"#"+t.slice(0,6).join("")}}L.getOptions=function(t){t||(t={}),t.color||(t.color={});let e=typeof t.margin>"u"||t.margin===null||t.margin<0?4:t.margin,r=t.width&&t.width>=21?t.width:void 0,o=t.scale||4;return{width:r,scale:r?4:o,margin:e,color:{dark:Me(t.color.dark||"#000000ff"),light:Me(t.color.light||"#ffffffff")},type:t.type,rendererOpts:t.rendererOpts||{}}};L.getScale=function(t,e){return e.width&&e.width>=t+e.margin*2?e.width/(t+e.margin*2):e.scale};L.getImageWidth=function(t,e){let r=L.getScale(t,e);return Math.floor((t+e.margin*2)*r)};L.qrToImageData=function(t,e,r){let o=e.modules.size,i=e.modules.data,s=L.getScale(o,r),u=Math.floor((o+r.margin*2)*s),c=r.margin*s,l=[r.color.light,r.color.dark];for(let a=0;a<u;a++)for(let w=0;w<u;w++){let h=(a*u+w)*4,y=r.color.light;if(a>=c&&w>=c&&a<u-c&&w<u-c){let A=Math.floor((a-c)/s),I=Math.floor((w-c)/s);y=l[i[A*o+I]?1:0]}t[h++]=y.r,t[h++]=y.g,t[h++]=y.b,t[h]=y.a}}});var Se=g(nt=>{var Tt=Nt();function An(n,t,e){n.clearRect(0,0,t.width,t.height),t.style||(t.style={}),t.height=e,t.width=e,t.style.height=e+"px",t.style.width=e+"px"}function In(){try{return document.createElement("canvas")}catch{throw new Error("You need to specify a canvas element")}}nt.render=function(t,e,r){let o=r,i=e;typeof o>"u"&&(!e||!e.getContext)&&(o=e,e=void 0),e||(i=In()),o=Tt.getOptions(o);let s=Tt.getImageWidth(t.modules.size,o),u=i.getContext("2d"),c=u.createImageData(s,s);return Tt.qrToImageData(c.data,t,o),An(u,i,s),u.putImageData(c,0,0),i};nt.renderToDataURL=function(t,e,r){let o=r;typeof o>"u"&&(!e||!e.getContext)&&(o=e,e=void 0),o||(o={});let i=nt.render(t,e,o),s=o.type||"image/png",u=o.rendererOpts||{};return i.toDataURL(s,u.quality)}});var Re=g(be=>{var Nn=Nt();function Pe(n,t){let e=n.a/255,r=t+'="'+n.hex+'"';return e<1?r+" "+t+'-opacity="'+e.toFixed(2).slice(1)+'"':r}function Mt(n,t,e){let r=n+t;return typeof e<"u"&&(r+=" "+e),r}function Tn(n,t,e){let r="",o=0,i=!1,s=0;for(let u=0;u<n.length;u++){let c=Math.floor(u%t),l=Math.floor(u/t);!c&&!i&&(i=!0),n[u]?(s++,u>0&&c>0&&n[u-1]||(r+=i?Mt("M",c+e,.5+l+e):Mt("m",o,0),o=0,i=!1),c+1<t&&n[u+1]||(r+=Mt("h",s),s=0)):o++}return r}be.render=function(t,e,r){let o=Nn.getOptions(e),i=t.modules.size,s=t.modules.data,u=i+o.margin*2,c=o.color.light.a?"<path "+Pe(o.color.light,"fill")+' d="M0 0h'+u+"v"+u+'H0z"/>':"",l="<path "+Pe(o.color.dark,"stroke")+' d="'+Tn(s,i,o.margin)+'"/>',a='viewBox="0 0 '+u+" "+u+'"',h='<svg xmlns="http://www.w3.org/2000/svg" '+(o.width?'width="'+o.width+'" height="'+o.width+'" ':"")+a+' shape-rendering="crispEdges">'+c+l+`</svg>
 `;return typeof r=="function"&&r(null,h),h}});var Pn=g(O=>{var Mn=xt(),St=Te(),Le=Se(),Sn=Re();function Pt(n,t,e,r,o){let i=[].slice.call(arguments,1),s=i.length,u=typeof i[s-1]=="function";if(!u&&!Mn())throw new Error("Callback required as last argument");if(u){if(s<2)throw new Error("Too few arguments provided");s===2?(o=e,e=t,t=r=void 0):s===3&&(t.getContext&&typeof o>"u"?(o=r,r=void 0):(o=r,r=e,e=t,t=void 0))}else{if(s<1)throw new Error("Too few arguments provided");return s===1?(e=t,t=r=void 0):s===2&&!t.getContext&&(r=e,e=t,t=void 0),new Promise(function(c,l){try{let a=St.create(e,r);c(n(a,t,r))}catch(a){l(a)}})}try{let c=St.create(e,r);o(null,n(c,t,r))}catch(c){o(c)}}O.create=St.create;O.toCanvas=Pt.bind(null,Le.render);O.toDataURL=Pt.bind(null,Le.renderToDataURL);O.toString=Pt.bind(null,function(n,t,e){return Sn.render(n,e)})});return Pn();})();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -1210,7 +1208,13 @@ function vXuat(){
   <div class="mut">Chỉ gồm TTHC hiện hành. Mã QR do hệ thống sinh, trỏ tới trang nội dung phiên bản đã chấp nhận của từng TTHC.</div></div>`+vNY();
 }
 const fnt='Times New Roman';
-function expQD(){
+// Thư viện Word/Excel nặng: chỉ tải khi bấm xuất hoặc nhập file
+const LIBS={docx:'docx@8.5.0/build/index.umd.js',ExcelJS:'exceljs@4.4.0/dist/exceljs.min.js'},libWait={};
+function needLib(n){if(window[n])return Promise.resolve(true);
+  return libWait[n]=libWait[n]||new Promise(ok=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/'+LIBS[n];e.onload=()=>ok(true);
+    e.onerror=()=>{e.remove();delete libWait[n];alert('Không tải được thư viện. Kiểm tra mạng rồi thử lại.');ok(false)};document.head.appendChild(e)})}
+async function expQD(){
+  if(!await needLib('docx'))return;
   const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle,Header,PageNumber}=docx;
   const c=counts(S),gt=groupsOf(S,'tinh'),gx=groupsOf(S,'xa'),cf=S.cfg;const pad=n=>String(n).padStart(2,'0');
   const C=AlignmentType.CENTER,J=AlignmentType.JUSTIFIED,L=AlignmentType.LEFT;
@@ -1244,6 +1248,7 @@ function cap1(t){ // chữ cái đầu viết hoa; chuỗi viết hoa toàn bộ
   return x.charAt(0).toUpperCase()+x.slice(1);
 }
 async function expBCA(){
+  if(!await needLib('docx'))return;
   const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle,PageOrientation,VerticalAlign,Header,PageNumber}=docx;
   const C=AlignmentType.CENTER;
   const P=(t,o={})=>new Paragraph({alignment:o.a||C,spacing:{before:o.before||0,after:o.after||0},indent:o.il?{left:o.il,right:o.il}:undefined,border:o.rule?{bottom:{style:BorderStyle.SINGLE,size:6,space:1,color:'000000'}}:undefined,children:[new TextRun({text:String(t??''),font:fnt,size:o.s||26,bold:!!o.b,italics:!!o.i})]});
@@ -1274,6 +1279,7 @@ async function listForExport(){
 const dmTitle=()=>['DANH MỤC THỦ TỤC HÀNH CHÍNH PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP THUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH '+tinhName().toUpperCase(),`(Kèm theo Quyết định số ${S.cfg.soQD||'          /QĐ-CAT-TM'} ${S.cfg.ngayQD} của Giám đốc Công an tỉnh)`];
 function okBase(){return !!baseUrl()||confirm('Chưa nhập “Địa chỉ website” ở Cài đặt (và trang đang mở từ file), nên mã QR chỉ chứa “#/xem/…” — quét bằng điện thoại sẽ không mở được trang.\n\nBấm Hủy để vào Cài đặt nhập địa chỉ trước. Bấm OK nếu vẫn muốn xuất.')}
 async function expDM(){
+  if(!await needLib('docx'))return;
   if(!okBase())return;
   const {TableLayoutType,Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,ImageRun,PageOrientation,VerticalAlign,ShadingType,Header,PageNumber}=docx;
   const rows=await listForExport();const W=[700,850,5000,3100,2750,1600];
@@ -1293,6 +1299,7 @@ async function expDM(){
   download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');toast('Đã xuất Danh mục (Word)');
 }
 async function expXLS(){
+  if(!await needLib('ExcelJS'))return;
   if(!okBase())return;
   const rows=await listForExport();const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('Danh mục',{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:0.6,right:0.4,top:0.6,bottom:0.6,header:0.3,footer:0.3}}});
   // Excel không tự giãn dòng cho ô gộp: ước lượng số dòng sau khi xuống dòng
@@ -1397,6 +1404,7 @@ function parseDM(ws){
   return {col,items,nhom:nh,decl,noCap,title};
 }
 async function importDM(f){
+  if(!await needLib('ExcelJS'))return;
   if(!f)return;
   try{
     const tinh=$('#tinhdm').value.trim().replace(/^(tỉnh|thành phố)\s+/i,'');
