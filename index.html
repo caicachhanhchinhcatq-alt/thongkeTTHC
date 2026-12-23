@@ -366,12 +366,12 @@ function buildRows(S,res){
       if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
       r.cands=find(it,[it.cap]);r.val='new';return}
     if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
-    const byCode=it.ma_tthc?live.filter(x=>x.ma&&x.ma===it.ma_tthc):[];
+    const byCode=it.ma_tthc?live.filter(x=>x.ma&&x.ma===it.ma_tthc&&(!it.hai||x.cap===it.cap)):[];
     if(byCode.length===1&&r.act!=='moi'){const bc=byCode[0];
       if(same(bc.ten,it.ten)||sim(it.ten,bc.ten)>=.7){r.val=bc.id;r.note='Khớp theo mã TTHC '+it.ma_tthc;if(r.act==='bai_bo')gone.add(bc.id);return}
       r.need=true;r.cands=[{x:bc,s:1},...find(it,r.act==='sua_doi'?['tinh','xa']:[it.cap]).filter(o=>o.x.id!==bc.id)];
       r.note=`Trùng mã TTHC ${it.ma_tthc} nhưng tên khác (Bộ: “${it.ten}”; danh mục: “${bc.ten}”) – thường là cùng một TTHC, xin xác nhận`;return}
-    const caps=r.act==='sua_doi'?['tinh','xa']:[it.cap];
+    const caps=r.act==='sua_doi'&&!it.hai?['tinh','xa']:[it.cap];
     r.cands=find(it,caps);
     let ex=live.filter(x=>x.cap===it.cap&&same(x.ten,it.ten));
     if(ex.length>1){const e2=ex.filter(x=>lvMatch(r.lv,x));if(e2.length)ex=e2}
@@ -453,6 +453,7 @@ async function save(){
   }catch(e){console.error(e);alert('Lưu lên Firebase lỗi: '+(e.code||'')+' '+e.message+'\nKiểm tra tab Cài đặt (quy tắc Firestore, đăng nhập).')}
 }
 async function loadCloud(){
+  await gkPull();
   const m=await db.collection('meta').doc('main').get();const its=await db.collection('items').get();
   sent.clear();
   if(!m.exists&&its.empty){S=blank();await save();return 'seed'}
@@ -767,6 +768,17 @@ function pdBox(){
   ${(nyCfg().them||[]).map(([k,t])=>`<div class="row"><span class="mut" style="flex:1">Đơn vị đã thêm: ${t}</span><button class="b sm alt" onclick="delDV('${k}')">Xóa</button></div>`).join('')}
   ${show.map(k=>{const L=pdRows(k),us=new Set(L.map(unitOf));return `<div class="row"><span style="flex:1;min-width:220px"><a href="#" data-k="${esc(k)}" onclick="const k=this.dataset.k;PDSUB.has(k)?PDSUB.delete(k):PDSUB.add(k);render();return false">${PDSUB.has(k)?'▾':'▸'} <b>${esc(k.slice(k.indexOf('|')+1))}</b></a> <span class="mut">cấp ${L[0].cap==='xa'?'xã':'tỉnh'} • ${L.length} thủ tục</span></span><select data-k="${esc(k)}" onchange="pdLv(this.dataset.k,this.value)">${opts(us.size===1?[...us][0]:'')}</select></div>
     ${PDSUB.has(k)?L.map(x=>`<div class="row" style="padding-left:24px"><span style="flex:1;min-width:220px">${esc(x.ten)}</span><select onchange="pdTt('${x.id}',this.value)">${opts(unitOf(x))}</select></div>`).join(''):''}`}).join('')||'<div class="mut">Mọi thủ tục đã có đơn vị.</div>'}</details>`}
+// Đổi tên lĩnh vực ở cả hai cấp; trùng tên lĩnh vực đã có thì gộp vào lĩnh vực đó
+function renLv(old){
+  const t=(prompt('Tên mới của lĩnh vực:',old)||'').trim().replace(/\s+/g,' ');if(!t||t===old)return;
+  const all=S.items.filter(x=>x.nhom===old),co=S.items.find(x=>x.nhom!==old&&norm(x.nhom)===norm(t)),moi=co?co.nhom:t;
+  if(!confirm(`${co?'GỘP vào lĩnh vực đã có':'Đổi tên thành'} “${moi}”?\n${all.length} thủ tục (cả cấp tỉnh, cấp xã) sẽ được chuyển.${co?'\nMã QR niêm yết đã in của tên cũ sẽ không còn thủ tục, cần in lại.':''}`))return;
+  const k=S.cfg.lvk=S.cfg.lvk||{};if(!co)k[moi]=lvKey(old);delete k[old];
+  all.forEach(x=>{x.nhom=moi;if(x.linhVuc===old)x.linhVuc=moi});
+  ['tinh','xa'].forEach(c=>{S.nhom[c]=[...new Set((S.nhom[c]||[]).map(n=>n===old?moi:n))]});
+  const of=nyCfg().of;if(of[old]&&!of[moi])of[moi]=of[old];delete of[old];
+  ['tinh','xa'].forEach(c=>{if(OPEN.delete(c+'|'+old))OPEN.add(c+'|'+moi)});
+  save();render();toast(co?'Đã gộp lĩnh vực':'Đã đổi tên lĩnh vực')}
 function vDm(){
   const f=FILTER;
   const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noma'?(x.status!=='bb'&&!x.ma):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
@@ -776,7 +788,7 @@ function vDm(){
   let last='',lastCap='',h='',n=0;
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
   list.forEach((x,i)=>{if(x.cap!==lastCap){const cn=list.filter(y=>y.cap===x.cap).length;h+=`<tr class="g cap"><td colspan="6">${x.cap==='tinh'?'THỦ TỤC CẤP TỈNH':'THỦ TỤC CẤP XÃ'} (${cn})</td></tr>`;lastCap=x.cap;last=''}
-    const g=x.nhom;if(g!==last){const gk=x.cap+'|'+g,op=OPEN.has(gk);h+=`<tr class="g${DMALL?'':' click'}"${DMALL?'':` data-k="${esc(gk)}" onclick="togG(this.dataset.k)"`}><td colspan="6">${DMALL?'':(op?'▾ ':'▸ ')}${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length})</td></tr>`;last=g}
+    const g=x.nhom;if(g!==last){const gk=x.cap+'|'+g,op=OPEN.has(gk);h+=`<tr class="g${DMALL?'':' click'}"${DMALL?'':` data-k="${esc(gk)}" onclick="togG(this.dataset.k)"`}><td colspan="6">${DMALL?'':(op?'▾ ':'▸ ')}${esc(g)} (${list.filter(y=>y.cap===x.cap&&y.nhom===g).length}) <button class="b sm alt" data-n="${esc(g)}" style="margin-left:8px" onclick="event.stopPropagation();renLv(this.dataset.n)">✎ Sửa tên</button></td></tr>`;last=g}
     if(!DMALL&&!OPEN.has(x.cap+'|'+g))return;n++;
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
     h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ghiCap?`<div class="mut">${esc(kemCQ(x.ghiCap,(x.noiDung||{}).coQuan))}</div>`:''}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
@@ -915,6 +927,9 @@ function classifyHttp(st,msg,detail){
   return new AIErr('http','Lỗi HTTP '+st,m,detail);
 }
 /* Nhiều API key: mỗi key kèm tên tài khoản; key đang dùng hết hạn mức/bị từ chối thì chuyển key kế tiếp */
+// Key Gemini dùng chung: để ở secret/gemini (quy tắc: chỉ người đăng nhập), tách khỏi dữ liệu để không lọt vào sao lưu/mốc khôi phục
+async function gkPull(){try{const d=await db.collection('secret').doc('gemini').get();if(!d.exists)return;const v=d.data();
+  localStorage.setItem('gemini_keys',JSON.stringify(v.keys||[]));if(v.model)localStorage.setItem('gemini_model',v.model);localStorage.removeItem('gemini_key')}catch(e){console.warn('Không tải được key Gemini chung',e)}}
 function gkList(){try{const l=JSON.parse(localStorage.getItem('gemini_keys'));if(Array.isArray(l))return l}catch(e){}const k=localStorage.getItem('gemini_key');return k?[{name:'',key:k}]:[]}
 const gkCur=n=>{const i=+localStorage.getItem('gemini_cur')||0;return i<n?i:0};
 const gkName=(l,i)=>l[i].name||'API số '+(i+1);
@@ -925,7 +940,9 @@ function gkSave(){
   const old=gkList(),curKey=(old[gkCur(old.length)]||{}).key;
   const l=[...document.querySelectorAll('.gkr')].map(r=>({name:r.querySelector('.gkn').value.trim(),key:r.querySelector('.gkk').value.trim()})).filter(k=>k.key);
   localStorage.setItem('gemini_keys',JSON.stringify(l));localStorage.setItem('gemini_cur',Math.max(0,l.findIndex(k=>k.key===curKey)));localStorage.removeItem('gemini_key');
-  localStorage.setItem('gemini_model',$('#gm').value.trim());render();toast(`Đã lưu ${l.length} API key và model Gemini`);
+  localStorage.setItem('gemini_model',$('#gm').value.trim());render();
+  if(!db)return toast(`Đã lưu ${l.length} API key trên máy này`);
+  db.collection('secret').doc('gemini').set({keys:l,model:$('#gm').value.trim()}).then(()=>toast(`Đã lưu ${l.length} API key dùng chung cho mọi máy đăng nhập`)).catch(e=>alert('Đã lưu trên máy này nhưng CHƯA lưu được lên Firebase: '+e.message));
 }
 async function gem(parts,say){
   const keys=gkList(),tried=new Set();if(!keys.length)throw new AIErr('nokey','Chưa nhập Gemini API key','Vào tab Cài đặt, dán key rồi bấm Lưu.');
@@ -937,7 +954,7 @@ async function gem(parts,say){
     const ki=gkCur(keys.length),url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keys[ki].key)}`;
     const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),240000);let rs,txt;
     try{rs=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:mkBody(),signal:ctl.signal});txt=await rs.text()}
-    catch(e){clearTimeout(tm);last=e.name==='AbortError'?new AIErr('timeout','Quá thời gian chờ (4 phút)','Quyết định nhiều trang có thể đọc lâu. Thử lại hoặc tách nhỏ file.',`model=${model}`):new AIErr('network','Không kết nối được tới Gemini','Kiểm tra mạng/VPN/tường lửa; một số mạng nội bộ chặn generativelanguage.googleapis.com.',`${e.name}: ${e.message}`);continue}
+    catch(e){clearTimeout(tm);last=e.name==='AbortError'?new AIErr('timeout','Quá thời gian chờ (4 phút)','Quyết định nhiều trang có thể đọc lâu. Thử lại hoặc tách nhỏ file.',`model=${model}`):new AIErr('network','Không kết nối được tới Gemini','Kiểm tra mạng/VPN/tường lửa; một số mạng nội bộ chặn generativelanguage.googleapis.com.',`${e.name}: ${e.message} • gửi đi ${(mkBody().length/1048576).toFixed(1)} MB`);continue}
     clearTimeout(tm);
     let j=null;try{j=JSON.parse(txt)}catch(e){}
     const det=`HTTP ${rs.status} • model=${model} • phản hồi: ${txt.slice(0,700)}`;
@@ -1079,7 +1096,7 @@ async function runAI(){
     say('Bước 1/2: đọc danh mục TTHC mới / sửa đổi / bãi bỏ… (có thể mất 1–2 phút)');
     const a=await gem([...parts,{text:PROMPT_A}],say);const res=parseJSON(a.text,a.meta);
     if(!res||!Array.isArray(res.items)||!res.items.length)throw new AIErr('noitems','AI không tìm thấy TTHC nào trong file','Kiểm tra file có đúng là quyết định công bố TTHC, ảnh có rõ không.',a.meta+' • '+a.text.slice(0,300));
-    fixCap(res.items);
+    fixCap(res.items);tachCap(res.items);
     R={res,rows:buildRows(S,res),parts,busy:true};R.rows.forEach(markUBND);render();
     await fetchContents();toast(`Đã đọc xong quyết định (${R.rows.length} mục). Hãy duyệt từng mục.`);
   }catch(e){const el=$('#aistat');if(el)el.innerHTML=errHtml(e);if(R)R.busy=false;if(R)render()}
@@ -1104,12 +1121,22 @@ const nhieuCap=cq=>{const t=String(cq||'').normalize('NFC');return /trung ương
 /* Cơ quan thực hiện chỉ là UBND (không có Công an) → gợi ý bỏ qua, người dùng vẫn đổi được */
 function markUBND(r){const t=String(r.src.co_quan||'').normalize('NFC');if(!/UBND|(Ủy|Uỷ) ban nhân dân/i.test(t)||/công an|cảnh sát|(^|\s)cục\s/i.test(t))return;r.val='skip';r.need=false;r.note='Cơ quan thực hiện là Ủy ban nhân dân – không thuộc danh mục của Công an tỉnh'}
 function fixCap(items){items.forEach(it=>{if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
+/* Cơ quan thực hiện ghi cả cấp tỉnh và cấp xã mà AI chỉ trả 1 mục → thêm mục cho cấp còn lại */
+function tachCap(items){items.slice().forEach(it=>{if(it.cap!=='tinh'&&it.cap!=='xa')return;
+  const t=String(it.co_quan||'').normalize('NFC').replace(/(UBND|(Ủy|Uỷ) ban nhân dân)\s+(cấp\s+)?(tỉnh|xã)/gi,'');
+  if(!/cấp tỉnh|công an tỉnh|phòng (cảnh sát|quản lý|an ninh)/i.test(t)||!/cấp xã|công an (cấp )?(xã|phường|đặc khu)/i.test(t))return;
+  const cap=it.cap==='tinh'?'xa':'tinh';it.hai=true;
+  if(items.some(o=>o!==it&&o.cap===cap&&o.hanh_dong===it.hanh_dong&&norm(o.ten)===norm(it.ten))){items.find(o=>o!==it&&o.cap===cap&&norm(o.ten)===norm(it.ten)).hai=true;return}
+  items.splice(items.indexOf(it)+1,0,{...it,cap,twin:true})})}
 async function fetchContents(){
   const todo=R.rows.filter(r=>((r.act==='moi'&&r.cap!=='trung_uong')||r.act==='sua_doi')&&r.val!=='skip');
+  const goc=r=>r.src.twin&&todo.find(p=>p!==r&&!p.src.twin&&p.src.hai&&p.act===r.act&&norm(p.src.ten)===norm(r.src.ten));
+  const cho=todo.filter(goc),doc=todo.filter(r=>!goc(r));
   let k=0,done=0;const POOL=3; // đọc song song 3 TTHC một lúc
   todo.forEach(r=>{r.noiSt='run';r.noiErr=null});render();
-  const worker=async()=>{while(k<todo.length){const r=todo[k++];await readOne(r);done++;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đã đọc nội dung ${done}/${todo.length} TTHC …</div>`;render()}};
-  await Promise.all(Array.from({length:Math.min(POOL,todo.length)},worker));
+  const worker=async()=>{while(k<doc.length){const r=doc[k++];await readOne(r);done++;const e=$('#aistat');if(e)e.innerHTML=`<div class="ok">Bước 2/2: đã đọc nội dung ${done}/${doc.length} TTHC …</div>`;render()}};
+  await Promise.all(Array.from({length:Math.min(POOL,doc.length)},worker));
+  cho.forEach(r=>{const p=goc(r);r.nd={...p.nd};r.noiBlock=p.noiBlock;r.noiSt=p.noiSt;r.noiErr=p.noiErr});
   R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
 }
 async function readOne(r){
@@ -1168,7 +1195,7 @@ function vImp(){
   let h=`<div class="box"><h3>1. Chọn quyết định của Bộ (PDF, ảnh, Word .docx hoặc Markdown .md)</h3><div class="row"><input type="file" id="f_qd" accept=".pdf,.docx,.md,.markdown,.txt,image/*" multiple><button class="b" id="go" onclick="runAI()">Đọc bằng AI</button></div><div id="aistat"></div>
   <div class="mut">Hai bước: (1) đọc danh mục TTHC mới/sửa đổi/bãi bỏ; (2) đọc nội dung chi tiết từng TTHC mới/sửa đổi. Mục nào lỗi sẽ báo nguyên nhân và có nút “Đọc lại” riêng. Chưa có gì thay đổi cho đến khi bạn bấm “Áp dụng”. File rất lớn: nên dùng Word (.docx) hoặc Markdown (.md) vì chữ nhẹ hơn ảnh scan nhiều (Word đã gồm cả bảng danh mục; file .doc cũ hãy lưu lại thành .docx).</div></div>`;
   if(R){
-    const {res,rows}=R;const real=a=>res.items.filter(i=>i.hanh_dong===a).length;const t=res.tong||{};
+    const {res,rows}=R;const real=a=>res.items.filter(i=>i.hanh_dong===a&&!i.twin).length;const t=res.tong||{};
     const diff=(t.moi!=null&&(t.moi!==real('moi')||t.sua_doi!==real('sua_doi')||t.bai_bo!==real('bai_bo')));
     const dup=S.qds.some(q=>q.so===res.so_qd);
     const needN=rows.filter(r=>r.need&&r.val==='').length;
@@ -1471,7 +1498,7 @@ function wipeAll(){
 function vCd(){
   return `<div class="box"><h3>Giao diện</h3><div class="mut" style="margin-bottom:10px">Chọn 1 trong 10 phong cách màu (áp dụng cả màn hình đăng nhập, lưu trên trình duyệt này).</div>${themeSw(false)}</div>
   <div class="box" id="inst"><h3>Cài ứng dụng ra màn hình</h3><div class="row"><button class="b" onclick="installApp()">Cài ứng dụng</button></div><div class="mut" style="margin-top:8px">• <b>Máy tính (Chrome/Edge):</b> bấm nút trên, hoặc biểu tượng cài đặt ở cuối thanh địa chỉ.<br>• <b>Android (Chrome):</b> menu ⋮ → “Cài đặt ứng dụng” / “Thêm vào màn hình chính”.<br>• <b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào Màn hình chính”.<br>Cần mở bằng địa chỉ https (GitHub Pages). Muốn cài như app thật thì để file <code>sw.js</code> cạnh <code>index.html</code>.</div></div>
-  <div class="box"><h3>Gemini (đọc quyết định)</h3>${gkBox()}<div class="row"><button class="b alt" onclick="gkAdd()">+ Thêm API</button><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="gkSave()">Lưu</button></div><div class="mut">Key đang dùng hết hạn mức hoặc bị từ chối thì phần mềm tự chuyển sang key kế tiếp. Hạn mức tính theo dự án Google, nên hai key cùng một dự án dùng chung hạn mức. Tên tài khoản, key và model chỉ lưu trong trình duyệt này, không đưa lên Firebase.</div></div>
+  <div class="box"><h3>Gemini (đọc quyết định)</h3>${gkBox()}<div class="row"><button class="b alt" onclick="gkAdd()">+ Thêm API</button><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="gkSave()">Lưu</button></div><div class="mut">Key đang dùng hết hạn mức hoặc bị từ chối thì phần mềm tự chuyển sang key kế tiếp. Hạn mức tính theo dự án Google, nên hai key cùng một dự án dùng chung hạn mức. Khi đã đăng nhập Firebase, bấm Lưu thì key và model được dùng chung cho mọi máy (ai đăng nhập được đều xem được key); máy khác tải lại trang để nhận.</div></div>
   <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render();toast(S.cfg.baseUrl?'Đã lưu địa chỉ website':'Đã xóa địa chỉ website – dùng địa chỉ trang hiện tại')">Lưu</button></div>
   <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
   <div class="box"><h3>Firebase: đồng bộ, đăng nhập, trang xem công khai</h3>
@@ -1518,7 +1545,8 @@ function nyGuess(n){n=n.toLowerCase().normalize('NFC');
   return 'khac'}
 const nyCfg=()=>{const c=S.cfg.ny=S.cfg.ny||{};c.of=c.of||{};c.ten=c.ten||{};return c};
 // mã của lĩnh vực trong đường dẫn: chỉ phụ thuộc tên lĩnh vực nên bảng đã in vẫn dùng được
-const lvKey=n=>{let h=2166136261;for(const ch of n.trim().toLowerCase().normalize('NFC').replace(/\s+/g,' '))h=Math.imul(h^ch.codePointAt(0),16777619);return (h>>>0).toString(36)};
+const lvKey=n=>(S.cfg.lvk||{})[n]||lvHash(n);
+const lvHash=n=>{let h=2166136261;for(const ch of n.trim().toLowerCase().normalize('NFC').replace(/\s+/g,' '))h=Math.imul(h^ch.codePointAt(0),16777619);return (h>>>0).toString(36)};
 function lvDocs(){const m=new Map();S.items.forEach(x=>{const id=`lv__${x.cap}__${lvKey(x.nhom||'')}`;
   if(!m.has(id))m.set(id,{cap:x.cap,nhom:x.nhom||'',tinh:tinhName(),items:[]});
   if(x.status!=='bb')m.get(id).items.push({id:x.id,ten:x.ten,ver:x.ver||0})});return m}
