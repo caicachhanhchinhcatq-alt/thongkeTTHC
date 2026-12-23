@@ -689,19 +689,6 @@ function vLs(){
   return cards+(L.length===1?'<div class="mut">Chưa có lần import nào. Mỗi lần bấm “Áp dụng” ở tab Import sẽ được ghi lại tại đây.</div>':'');
 }
 
-let TKU='all'; // đơn vị đang xem ở bảng thống kê
-function tkBox(){ // lĩnh vực + thủ tục hiện hành theo phòng / Công an xã; phân đơn vị giống Bảng niêm yết
-  const rows=NY_U.map(([k,t])=>{const cap=k==='xa'?'xa':'tinh';
-    const lv=nyGroups(k).map(n=>[n||'(chưa có lĩnh vực)',S.items.filter(x=>x.cap===cap&&x.status!=='bb'&&x.nhom===n).length]);
-    return {k,t,lv,n:lv.reduce((a,b)=>a+b[1],0)}}).filter(r=>r.k!=='khac'||r.n);
-  const one=rows.find(r=>r.k===TKU);
-  const tb=(head,body)=>`<div class="tw"><table><tr><th>${head}</th>${one?'':'<th>Lĩnh vực</th>'}<th>Thủ tục</th></tr>${body}</table></div>`;
-  return `<div class="box"><h3>Thống kê theo phòng, xã</h3>
-   <div class="row"><select onchange="TKU=this.value;render()"><option value="all">Tất cả đơn vị</option>${rows.map(r=>`<option value="${r.k}" ${r.k===TKU?'selected':''}>${r.t}</option>`).join('')}</select></div>
-   ${one?`<div><b>${one.lv.length}</b> lĩnh vực • <b>${one.n}</b> thủ tục</div>${tb('Tên lĩnh vực',one.lv.map(([n,c])=>`<tr><td>${esc(n)}</td><td>${c}</td></tr>`).join(''))}`
-   :tb('Đơn vị (bấm để xem lĩnh vực)',rows.map(r=>`<tr class="click" onclick="TKU='${r.k}';render()"><td>${r.t}</td><td>${r.lv.length}</td><td>${r.n}</td></tr>`).join(''))}
-   <div class="mut">Chỉ tính thủ tục hiện hành. Phòng tính thủ tục cấp tỉnh; số của Công an cấp xã là danh mục chung cho mỗi xã. Phân sai lĩnh vực thì sửa ở Xuất văn bản → Bảng niêm yết → “Phân lĩnh vực cấp tỉnh cho đơn vị”.</div></div>`;
-}
 function vTong(){
   const c=counts(S);
   const nc=S.items.filter(x=>x.status!=='bb'&&ndEmpty(x.noiDung)).length,wait=S.items.filter(x=>x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)).length;
@@ -711,7 +698,6 @@ function vTong(){
    <div class="stat sua" onclick="TAB='dm';FILTER='sua';render()"><b>${c.sua}</b><span>Sửa đổi, bổ sung</span></div>
    <div class="stat bb" onclick="TAB='dm';FILTER='bb';render()"><b>${c.bb}</b><span>Bãi bỏ</span></div></div>
   <div class="box"><h3>Nội dung &amp; mã QR</h3><div>• <b>${nc}</b> TTHC chưa có nội dung <a href="#" onclick="TAB='dm';FILTER='nocontent';render();return false">(xem)</a></div><div>• <b>${wait}</b> TTHC có nội dung đang chờ chấp nhận để sinh QR mới <a href="#" onclick="TAB='dm';FILTER='wait';render();return false">(xem)</a></div></div>
-  ${tkBox()}
   ${qdBox()}`;
 }
 function vCho(){ // một bảng duy nhất: thay đổi trong đợt + TTHC chờ chấp nhận; chờ xếp trên
@@ -748,11 +734,33 @@ function togG(k){ // sổ/thu lĩnh vực mà không làm trang nhảy: giữ cu
 }
  // DMALL: hiện từng thủ tục (bỏ tích = chỉ hiện đầu lĩnh vực); ZOOM: phóng to bảng danh mục toàn màn hình
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ZOOM&&!$('#dlg').open){ZOOM=false;render()}});
+// Đơn vị của một TTHC: cấp xã -> 'xa'; cấp tỉnh -> chọn riêng cho thủ tục, rồi theo lĩnh vực, cuối cùng đoán theo tên
+let DV='all',PDOPEN=false,PDALL=false;const PDSUB=new Set();
+const unitOf=x=>x.cap==='xa'?'xa':(x.dv||nyCfg().of[x.nhom]||nyGuess(x.nhom));
+function dvSel(){const L=S.items.filter(x=>x.status!=='bb');
+  return `<select id="dvsel" title="Xem theo đơn vị" onchange="DV=this.value;render()"><option value="all">Toàn Công an tỉnh (${L.length})</option>${NY_U.map(([k,t])=>`<option value="${k}" ${k===DV?'selected':''}>${t} (${L.filter(x=>unitOf(x)===k).length})</option>`).join('')}</select>`}
+function setCap(x,cap){x.cap=cap;if(!S.nhom[cap].includes(x.nhom))S.nhom[cap].push(x.nhom);if(cap==='xa')delete x.dv}
+const pdRows=k=>{const [cap,...n]=k.split('|');return S.items.filter(x=>x.status!=='bb'&&x.cap===cap&&x.nhom===n.join('|'))};
+function pdLv(k,u){const L=pdRows(k),n=k.slice(k.indexOf('|')+1),cap=u==='xa'?'xa':'tinh';
+  if(L[0].cap!==cap&&!confirm(`Chuyển ${L.length} thủ tục của lĩnh vực “${n}” sang cấp ${cap==='xa'?'xã':'tỉnh'}?`))return render();
+  L.forEach(x=>{setCap(x,cap);delete x.dv});if(u!=='xa')nyCfg().of[n]=u;save();render();toast('Đã phân đơn vị')}
+function pdTt(id,u){const x=S.items.find(y=>y.id===id),cap=u==='xa'?'xa':'tinh';
+  if(x.cap!==cap&&!confirm(`Chuyển thủ tục này sang cấp ${cap==='xa'?'xã':'tỉnh'}?`))return render();
+  setCap(x,cap);if(u!=='xa')x.dv=u;save();render();toast('Đã phân đơn vị')}
+function pdBox(){
+  const keys=[...new Set(S.items.filter(x=>x.status!=='bb').map(x=>x.cap+'|'+x.nhom))];
+  const unclear=S.items.filter(x=>x.status!=='bb'&&unitOf(x)==='khac').length;
+  const show=keys.filter(k=>PDALL||pdRows(k).some(x=>unitOf(x)==='khac'));
+  const opts=cur=>(cur?'':'<option value="" selected disabled>Nhiều đơn vị</option>')+NY_U.map(([k,t])=>`<option value="${k}" ${k===cur?'selected':''}>${k==='xa'?t:t+' (cấp tỉnh)'}</option>`).join('');
+  return `<details class="box" style="margin:0 0 10px" ${PDOPEN?'open':''} ontoggle="PDOPEN=this.open"><summary><b>Phân đơn vị, cấp cho lĩnh vực / thủ tục</b> <span class="mut">(${unclear} thủ tục chưa rõ đơn vị)</span></summary>
+  <label class="row xemhet" style="gap:8px;flex-wrap:nowrap;cursor:pointer"><input type="checkbox" ${PDALL?'checked':''} onchange="PDALL=this.checked;render()"> Hiện cả lĩnh vực đã phân (để sửa lại)</label>
+  ${show.map(k=>{const L=pdRows(k),us=new Set(L.map(unitOf));return `<div class="row"><span style="flex:1;min-width:220px"><a href="#" data-k="${esc(k)}" onclick="const k=this.dataset.k;PDSUB.has(k)?PDSUB.delete(k):PDSUB.add(k);render();return false">${PDSUB.has(k)?'▾':'▸'} <b>${esc(k.slice(k.indexOf('|')+1))}</b></a> <span class="mut">cấp ${L[0].cap==='xa'?'xã':'tỉnh'} • ${L.length} thủ tục</span></span><select data-k="${esc(k)}" onchange="pdLv(this.dataset.k,this.value)">${opts(us.size===1?[...us][0]:'')}</select></div>
+    ${PDSUB.has(k)?L.map(x=>`<div class="row" style="padding-left:24px"><span style="flex:1;min-width:220px">${esc(x.ten)}</span><select onchange="pdTt('${x.id}',this.value)">${opts(unitOf(x))}</select></div>`).join(''):''}`}).join('')||'<div class="mut">Mọi thủ tục đã có đơn vị.</div>'}</details>`}
 function vDm(){
   const f=FILTER;
   const pass=x=>f==='all'?x.status!=='bb':f==='moi'?x.tt==='moi':f==='sua'?x.tt==='sua':f==='bb'?x.tt==='bai_bo':f==='wait'?(x.status!=='bb'&&isDirty(x)&&!ndEmpty(x.noiDung)):f==='nocontent'?(x.status!=='bb'&&ndEmpty(x.noiDung)):f==='noma'?(x.status!=='bb'&&!x.ma):f==='noqr'?(x.status!=='bb'&&!x.ver):f==='old'?x.status==='bb':true;
   const q=norm(window._q||'');
-  const list=S.items.filter(pass).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd+' '+(x.ma||'')).includes(q));
+  const list=S.items.filter(pass).filter(x=>DV==='all'||unitOf(x)===DV).filter(x=>!q||norm(x.ten+' '+x.nhom+' '+x.qd+' '+(x.ma||'')).includes(q));
   const chip=(k,t)=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`;
   let last='',lastCap='',h='',n=0;
   list.sort((a,b)=>a.cap===b.cap?0:a.cap==='tinh'?-1:1);
@@ -764,14 +772,15 @@ function vDm(){
   const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>`;
   const chk=`<label class="row xemhet" style="gap:8px;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" ${DMALL?'checked':''} onchange="DMALL=this.checked;render()"> Xem hết các thủ tục</label>`,cnt=`<span class="mut">${DMALL?list.length+' TTHC':new Set(list.map(x=>x.cap+'|'+x.nhom)).size+' lĩnh vực / '+list.length+' TTHC'}</span>`;
   const tbl=`<div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
-  if(ZOOM)return `<div class="zoomwrap"><div class="row">${sel}${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=false;render()">Thu nhỏ (Esc)</button></div>${tbl}</div>`;
-  return `<div class="row">${sel}
+  if(ZOOM)return `<div class="zoomwrap"><div class="row">${sel}${dvSel()}${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=false;render()">Thu nhỏ (Esc)</button></div>${tbl}</div>`;
+  return `<div class="row">${sel}${dvSel()}
   <input id="q" placeholder="Tìm tên, lĩnh vực, số quyết định…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(1e4,1e4)" style="min-width:260px">
   ${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=true;render()">Phóng to</button><button class="b" onclick="edit('')">+ Thêm TTHC</button></div>
   <details class="box" style="margin:0 0 10px"><summary><b>Nhập mã TTHC hàng loạt</b> <span class="mut">(dán từ Excel để quyết định của Bộ so khớp theo mã)</span></summary>
    <div class="mut" style="margin:6px 0">Mỗi dòng: <b>Mã TTHC</b> [Tab] <b>Tên thủ tục</b> [Tab] <b>Cấp</b> (tỉnh hoặc xã; có thể bỏ trống nếu tên chỉ có ở một cấp). Tên phải trùng tên trong danh mục (không phân biệt hoa thường, dấu).</div>
    <textarea id="mabulk" rows="6" placeholder="3.000276&#9;Khóa căn cước điện tử&#9;tỉnh"></textarea>
    <div class="row" style="margin-top:6px"><button class="b alt sm" onclick="previewMa()">Xem trước</button><button class="b sm" id="mabtn" onclick="applyMa()" disabled>Áp dụng</button></div><div id="mares"></div></details>
+  ${pdBox()}
   ${tbl}`;
 }
 
@@ -1204,7 +1213,7 @@ function vXuat(){
   <div class="row"><label>Chức danh ký</label><input value="${esc(S.cfg.chucDanh)}" oninput="S.cfg.chucDanh=this.value;save()"><label>Người ký</label><input value="${esc(S.cfg.nguoiKy)}" oninput="S.cfg.nguoiKy=this.value;save()"></div>
   <div class="mut">Các căn cứ (mỗi dòng một căn cứ; quyết định của Bộ đã import tự được thêm vào):</div><textarea rows="9" oninput="S.cfg.canCu=this.value;save()">${esc(S.cfg.canCu)}</textarea>
   <div class="row" style="margin-top:8px"><button class="b" onclick="expQD()">Xuất Quyết định (Word)</button></div></div>
-  <div class="box"><h3>Danh mục kèm theo (6 cột: STT, Nhóm, Tên TTHC, Số quyết định, Lĩnh vực, Mã QR)</h3><div class="row"><button class="b" onclick="expDM()">Xuất Danh mục (Word, in khổ ngang)</button><button class="b alt" onclick="expXLS()">Xuất Danh mục (Excel)</button></div>
+  <div class="box"><h3>Danh mục kèm theo (6 cột: STT, Nhóm, Tên TTHC, Số quyết định, Lĩnh vực, Mã QR)</h3><div class="row"><label>Đơn vị cần xuất</label>${dvSel()}${DV==='xa'?`<input placeholder="Tên xã/phường, ví dụ: xã Tân Trào (không bắt buộc)" value="${esc(XATEN)}" onchange="XATEN=this.value" style="min-width:300px">`:''}</div><div class="row"><button class="b" onclick="expDM()">Xuất Danh mục (Word, in khổ ngang)</button><button class="b alt" onclick="expXLS()">Xuất Danh mục (Excel)</button></div>
   <div class="mut">Chỉ gồm TTHC hiện hành. Mã QR do hệ thống sinh, trỏ tới trang nội dung phiên bản đã chấp nhận của từng TTHC.</div></div>`+vNY();
 }
 const fnt='Times New Roman';
@@ -1267,16 +1276,22 @@ async function expBCA(){
   download(await Packer.toBlob(d),'Danh_sach_QD_cong_bo_BCA.docx');toast('Đã xuất danh sách quyết định của Bộ (Word)');
 }
 async function listForExport(){
-  const out=[];
-  for(const [cap,tit,pre] of [['tinh','CẤP TỈNH','I'],['xa','CẤP XÃ','II']]){
-    const gs=groupsOf(S,cap);const n=gs.reduce((a,g)=>a+g.items.length,0);let stt=0;
+  const out=[];let so=0;
+  for(const [cap,tit] of [['tinh','CẤP TỈNH'],['xa','CẤP XÃ']]){
+    const gs=groupsOf(S,cap).map(g=>({...g,items:g.items.filter(x=>DV==='all'||unitOf(x)===DV)})).filter(g=>DV==='all'||g.items.length);
+    if(DV!=='all'&&!gs.length)continue;const pre=['I','II'][so++];const n=gs.reduce((a,g)=>a+g.items.length,0);let stt=0;
     out.push({k:'cap',t:`${tit}: ${n} TTHC`});
     for(let gi=0;gi<gs.length;gi++){const g=gs[gi];out.push({k:'nhom',m:`${pre}.${gi+1}`,t:`${g.ten}: ${String(g.items.length).padStart(2,'0')} TTHC`});
       for(const x of g.items){stt++;out.push({k:'tt',stt,x,qr:x.ver?await qrUrl(pubUrl(x),300):''})}}
   }
   return out;
 }
-const dmTitle=()=>['DANH MỤC THỦ TỤC HÀNH CHÍNH PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP THUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH '+tinhName().toUpperCase(),`(Kèm theo Quyết định số ${S.cfg.soQD||'          /QĐ-CAT-TM'} ${S.cfg.ngayQD} của Giám đốc Công an tỉnh)`];
+const dmTitleAll=()=>['DANH MỤC THỦ TỤC HÀNH CHÍNH PHỤC VỤ NGƯỜI DÂN, TỔ CHỨC, DOANH NGHIỆP THUỘC THẨM QUYỀN GIẢI QUYẾT, QUẢN LÝ CỦA CÔNG AN TỈNH '+tinhName().toUpperCase(),`(Kèm theo Quyết định số ${S.cfg.soQD||'          /QĐ-CAT-TM'} ${S.cfg.ngayQD} của Giám đốc Công an tỉnh)`];
+// Tên đơn vị trên tiêu đề khi xuất riêng; XATEN: tên xã/phường người dùng gõ (không bắt buộc)
+let XATEN='';
+const dvTen=()=>DV==='xa'?(XATEN.trim()?'CÔNG AN '+XATEN.trim():'CÔNG AN CẤP XÃ'):NY_U.find(a=>a[0]===DV)[1];
+const dmTitle=()=>DV==='all'?dmTitleAll():[`DANH MỤC THỦ TỤC HÀNH CHÍNH THUỘC THẨM QUYỀN GIẢI QUYẾT CỦA ${dvTen().toUpperCase()}, CÔNG AN TỈNH ${tinhName().toUpperCase()}`];
+const dmFile=ext=>'Danh_muc_TTHC'+(DV==='all'?'':'_'+norm(DV==='xa'?dvTen():DV).replace(/[^a-z0-9]+/gi,'_'))+'.'+ext;
 function okBase(){return !!baseUrl()||confirm('Chưa nhập “Địa chỉ website” ở Cài đặt (và trang đang mở từ file), nên mã QR chỉ chứa “#/xem/…” — quét bằng điện thoại sẽ không mở được trang.\n\nBấm Hủy để vào Cài đặt nhập địa chỉ trước. Bấm OK nếu vẫn muốn xuất.')}
 async function expDM(){
   if(!await needLib('docx'))return;
@@ -1296,7 +1311,7 @@ async function expDM(){
     headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],font:fnt,size:26})]})]}),first:new Header({children:[new Paragraph({})]})},
     children:[...dmTitle().map((t,i)=>new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:80},children:[new TextRun({text:t,font:fnt,size:i?26:28,bold:!i,italics:!!i})]})),
     new Paragraph({text:''}),new Table({width:{size:W.reduce((a,b)=>a+b),type:WidthType.DXA},columnWidths:W,layout:TableLayoutType.FIXED,rows:trs})]}]});
-  download(await Packer.toBlob(d),'Danh_muc_TTHC.docx');toast('Đã xuất Danh mục (Word)');
+  download(await Packer.toBlob(d),dmFile('docx'));toast('Đã xuất Danh mục (Word)');
 }
 async function expXLS(){
   if(!await needLib('ExcelJS'))return;
@@ -1316,7 +1331,7 @@ async function expXLS(){
       x.eachCell({includeEmpty:true},c=>c.border=bd);
       if(r.qr){const id=wb.addImage({base64:r.qr,extension:'png'});ws.addImage(id,{tl:{col:5.1,row:x.number-1+0.08},ext:{width:78,height:78}})}}
   }
-  download(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Danh_muc_TTHC.xlsx');toast('Đã xuất Danh mục (Excel)');
+  download(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),dmFile('xlsx'));toast('Đã xuất Danh mục (Excel)');
 }
 
 /* ===== Trang công khai cho người quét QR ===== */
@@ -1494,8 +1509,8 @@ function lvOps(b){const out=[],m=lvDocs();
   sentLV.forEach((j,id)=>{if(!m.has(id)){const d=JSON.parse(j);m.set(id,{...d,items:[]})}});
   m.forEach((d,id)=>{const j=JSON.stringify(d);if(j!==sentLV.get(id)){b.set(db.collection('pub').doc(id),d);out.push([id,j])}});return out}
 const lvUrl=(cap,n)=>`${baseUrl()}#/lv/${cap}/${lvKey(n)}`;
-function nyGroups(u){const cap=u==='xa'?'xa':'tinh',c=nyCfg();
-  return [...new Set(S.items.filter(x=>x.cap===cap&&x.status!=='bb').map(x=>x.nhom))].filter(n=>u==='xa'||(c.of[n]||nyGuess(n))===u)}
+function nyGroups(u){
+  return [...new Set(S.items.filter(x=>x.status!=='bb'&&unitOf(x)===u).map(x=>x.nhom))]}
 let NYU='xa',NYOPEN=false;
 const nyTitle=u=>nyCfg().ten[u]||(u==='xa'?'CÔNG AN XÃ …':`${NY_U.find(a=>a[0]===u)[1]} – Công an tỉnh ${tinhName()}`);
 function vNY(){
