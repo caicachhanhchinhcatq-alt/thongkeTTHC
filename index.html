@@ -846,7 +846,7 @@ function edit(id,tab){
    ${fields}</div>
   
   ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
-  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}</div></div></div>`;
+  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}${id&&!x.ver?`<button class="b alt" onclick="delTt('${id}')">Xóa (trùng, nhập nhầm)</button>`:''}</div></div></div>`;
   if(id)$('#dv_xem').innerHTML=viewPane();
   $('#dlg').showModal();if(x.ver)qrUrl(pubUrl(x),220).then(u=>{const im=$('#e_qr');if(im)im.src=u});
 }
@@ -875,6 +875,13 @@ function readForm(){
   x.noiDung=x.noiDung||{};document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>x.noiDung[t.dataset.f]=t.value);
   return true;
 }
+// Xóa hẳn một TTHC trùng / nhập nhầm (khác bãi bỏ). Chỉ cho thủ tục chưa sinh QR, để không làm hỏng mã đã in
+async function delTt(id){const x=S.items.find(y=>y.id===id);if(!x||x.ver)return;
+  if(!confirm(`Xóa hẳn thủ tục “${x.ten}”?\nLĩnh vực: ${x.nhom}\nKhông hoàn tác được. Thủ tục bị bãi bỏ theo quyết định thì dùng “Bãi bỏ”, không dùng nút này.`))return;
+  if(db){try{await db.collection('items').doc(id).delete();sent.delete(id)}catch(e){return alert('Không xóa được trên Firebase: '+e.message)}}
+  S.items=S.items.filter(y=>y.id!==id);
+  if(!S.items.some(y=>y.cap===x.cap&&y.nhom===x.nhom))S.nhom[x.cap]=S.nhom[x.cap].filter(n=>n!==x.nhom);
+  await save();$('#dlg').close();render();toast('Đã xóa thủ tục','warn')}
 function saveEdit(){if(!readForm())return;save();$('#dlg').close();render();toast('Đã lưu thủ tục')}
 async function keepScroll(fn){const g=()=>document.querySelector('#dlg .dl'),a=g(),t=a?a.scrollTop:0,y=window.scrollY;await fn();const b=g();if(b)b.scrollTop=t;window.scrollTo(0,y)}
 async function doAccept(){
