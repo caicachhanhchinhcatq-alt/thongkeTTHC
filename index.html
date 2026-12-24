@@ -362,6 +362,7 @@ function buildRows(S,res){
   const find=(it,caps)=>live.filter(x=>caps.includes(x.cap)).map(x=>({x,s:(it.ma_tthc&&x.ma&&x.ma===it.ma_tthc)?1:sim(it.ten,x.ten)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).slice(0,6);
   const gone=new Set();
   rows.forEach(r=>{const it=r.src;const tw=it.cap==='trung_uong';
+    if(it.cap==='huyen'){r.val='skip';r.note='Cấp huyện đã bãi bỏ – không đưa vào danh mục';return}
     if(r.act==='moi'){
       if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
       r.cands=find(it,[it.cap]);r.val='new';return}
@@ -1060,10 +1061,10 @@ async function readFiles(fs){
 }
 const PROMPT_A=`Bạn đọc Quyết định của Bộ trưởng Bộ Công an công bố thủ tục hành chính (TTHC). Trả về DUY NHẤT một JSON:
 {"so_qd":"6963/QĐ-BCA-C06","ngay":"29/10/2026","ve_viec":"Về việc công bố ... (chép đúng trích yếu)","linh_vuc":"Định danh và xác thực điện tử","tong":{"moi":7,"sua_doi":4,"bai_bo":21},
-"items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|xa","linh_vuc":"","ma_tthc":"","ten":"","co_quan":""}]}
+"items":[{"hanh_dong":"moi|sua_doi|bai_bo","cap":"trung_uong|tinh|huyen|xa","linh_vuc":"","ma_tthc":"","ten":"","co_quan":""}]}
 Quy tắc:
 - Lấy ĐỦ mọi TTHC ở Phần I (danh mục): mục “TTHC mới” → moi, “được sửa đổi, bổ sung” → sua_doi, “bị bãi bỏ” → bai_bo. Mỗi dòng của bảng là 1 item, kể cả khi trùng tên ở cấp khác nhau.
-- cap: xác định theo cột “Cơ quan thực hiện” (và mục A/B/C nếu bảng có chia): A. cấp trung ương (Cục/Bộ Công an) → trung_uong; B. cấp tỉnh (Phòng…, Công an cấp tỉnh) → tinh; C. cấp xã (Công an xã, phường, đặc khu) → xa. Bảng không chia A/B/C (kể cả bảng bãi bỏ và danh mục mới chỉ có cột “Cơ quan thực hiện”) thì suy ra cấp từ cột đó. QUAN TRỌNG: nếu một TTHC được thực hiện ở NHIỀU cấp (ví dụ “Thực hiện tại cấp trung ương (Cục Cảnh sát giao thông), cấp tỉnh (Phòng Cảnh sát giao thông)”) và trong đó có cấp tỉnh hoặc cấp xã thì chọn tinh (hoặc xa), KHÔNG chọn trung_uong; chỉ chọn trung_uong khi cơ quan thực hiện CHỈ có cấp trung ương. Trong co_quan phải giữ nguyên chữ chỉ cấp như trong văn bản (ví dụ “cấp trung ương: Cục …; cấp tỉnh: Phòng …”), không rút gọn.
+- cap: xác định theo cột “Cơ quan thực hiện” (và mục A/B/C nếu bảng có chia): A. cấp trung ương (Cục/Bộ Công an) → trung_uong; B. cấp tỉnh (Phòng…, Công an cấp tỉnh) → tinh; C. cấp xã (Công an xã, phường, đặc khu) → xa; cấp huyện (Công an huyện, quận, thị xã, thành phố thuộc tỉnh – có trong các quyết định cũ) → huyen, chỉ chọn huyen khi thủ tục không thực hiện ở cấp tỉnh hay cấp xã. Bảng không chia A/B/C (kể cả bảng bãi bỏ và danh mục mới chỉ có cột “Cơ quan thực hiện”) thì suy ra cấp từ cột đó. QUAN TRỌNG: nếu một TTHC được thực hiện ở NHIỀU cấp (ví dụ “Thực hiện tại cấp trung ương (Cục Cảnh sát giao thông), cấp tỉnh (Phòng Cảnh sát giao thông)”) và trong đó có cấp tỉnh hoặc cấp xã thì chọn tinh (hoặc xa), KHÔNG chọn trung_uong; chỉ chọn trung_uong khi cơ quan thực hiện CHỈ có cấp trung ương. Trong co_quan phải giữ nguyên chữ chỉ cấp như trong văn bản (ví dụ “cấp trung ương: Cục …; cấp tỉnh: Phòng …”), không rút gọn.
 - linh_vuc: tên lĩnh vực của chính dòng đó, lấy từ dòng tiêu đề “Lĩnh vực …” đứng phía trên nhóm dòng trong bảng (bỏ chữ “Lĩnh vực” ở đầu, chép đúng chữ trong văn bản, ví dụ “bảo đảm trật tự, an toàn giao thông đường bộ”); không có tiêu đề thì để "".
 - ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
 - tong: số lượng ghi ở Điều 1 của quyết định.
@@ -1105,7 +1106,7 @@ async function runAI(){
 /* Một câu duy nhất: thủ tục được quy định thực hiện ở cấp nào (cơ quan trong ngoặc) */
 function cauCap(cq,cap){
   let t=String(cq||'').normalize('NFC').trim().replace(/[.;]+$/,'').replace(/^(được )?thực hiện (tại|ở)\s+/i,'').replace(/trung ương/gi,'Trung ương');
-  if(!t)t=cap==='trung_uong'?'cấp Trung ương':cap==='tinh'?'cấp tỉnh':'cấp xã';
+  if(!t)t=cap==='trung_uong'?'cấp Trung ương':cap==='tinh'?'cấp tỉnh':cap==='huyen'?'cấp huyện':'cấp xã';
   if(!/^cấp /i.test(t))return 'Cơ quan thực hiện: '+t;
   t=t.replace(/[,;]\s*(?:và\s+)?(?=cấp (?:tỉnh|xã)[^,;]*(?:\([^)]*\))?$)/i,' và ');
   return 'Thủ tục được quy định thực hiện ở '+t[0].toLowerCase()+t.slice(1);
@@ -1120,7 +1121,11 @@ function kemCQ(cau,cq){
 const nhieuCap=cq=>{const t=String(cq||'').normalize('NFC');return /trung ương/i.test(t)&&/cấp tỉnh|công an tỉnh|cấp xã|công an (xã|phường|đặc khu)/i.test(t)?cauCap(t):''};
 /* Cơ quan thực hiện chỉ là UBND (không có Công an) → gợi ý bỏ qua, người dùng vẫn đổi được */
 function markUBND(r){const t=String(r.src.co_quan||'').normalize('NFC');if(!/UBND|(Ủy|Uỷ) ban nhân dân/i.test(t)||/công an|cảnh sát|(^|\s)cục\s/i.test(t))return;r.val='skip';r.need=false;r.note='Cơ quan thực hiện là Ủy ban nhân dân – không thuộc danh mục của Công an tỉnh'}
-function fixCap(items){items.forEach(it=>{if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
+function fixCap(items){items.forEach(it=>{const c=norm(it.cap); // AI có thể ghi cấp sai mẫu (“Tỉnh”, “cap_xa”, bỏ trống) → đưa về đúng 3 giá trị
+  it.cap=/trung/.test(c)?'trung_uong':/(^| )tinh( |$)/.test(c)?'tinh':/(^| )xa( |$)/.test(c)?'xa':/cấp xã|công an (xã|phường|đặc khu)/i.test(it.co_quan||'')?'xa':/cấp tỉnh|công an tỉnh|phòng /i.test(it.co_quan||'')?'tinh':'trung_uong';
+  const cq=String(it.co_quan||'').normalize('NFC');
+  if(/huyen/.test(c)||/cấp huyện|công an (cấp )?(huyện|quận)|công an thị xã/i.test(cq))it.cap=/cấp tỉnh|công an (cấp )?tỉnh|phòng (cảnh sát|quản lý|an ninh)/i.test(cq)?'tinh':/cấp xã|công an (cấp )?(xã|phường|đặc khu)/i.test(cq)?'xa':'huyen';
+  if(it.cap!=='trung_uong')return;const t=String(it.co_quan||'');if(/cấp tỉnh|công an tỉnh|công an cấp tỉnh/i.test(t))it.cap='tinh';else if(/cấp xã|công an (xã|phường|đặc khu)/i.test(t))it.cap='xa'})}
 /* Cơ quan thực hiện ghi cả cấp tỉnh và cấp xã mà AI chỉ trả 1 mục → thêm mục cho cấp còn lại */
 function tachCap(items){items.slice().forEach(it=>{if(it.cap!=='tinh'&&it.cap!=='xa')return;
   const t=String(it.co_quan||'').normalize('NFC').replace(/(UBND|(Ủy|Uỷ) ban nhân dân)\s+(cấp\s+)?(tỉnh|xã)/gi,'');
@@ -1211,7 +1216,7 @@ function vImp(){
       const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?noiSum(r):r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
       return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)}</h4><div class="mut">${esc(kemCQ(cauCap(it.co_quan,r.cap),r.nd&&r.nd.coQuan))}${it.ma_tthc?' • Mã TTHC: '+esc(it.ma_tthc):''}</div>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
-      ${r.cap==='trung_uong'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
+      ${r.cap==='trung_uong'||r.cap==='huyen'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
@@ -1230,7 +1235,7 @@ async function applyR(){
     if(r.val==='skip'||r.val===''||(r.cap==='trung_uong'&&r.act!=='sua_doi'))return;const it=r.src;
     if(r.act==='bai_bo'){const x=S.items.find(i=>i.id===r.val);if(!x)return;x.status='bb';x.tt='bai_bo';if(it.ma_tthc)x.ma=it.ma_tthc;hist(x,'Bãi bỏ');nB++;ds.push({a:'bb',c:x.cap,t:x.ten});return}
     if(r.val==='new'){
-      const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
+      const nh=r.nhom||(S.nhom[r.cap]||[])[0]||it.ten;if(!(S.nhom[r.cap]=S.nhom[r.cap]||[]).includes(nh))S.nhom[r.cap].push(nh);
       const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:cleanLv(it.linh_vuc||res.linh_vuc)||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[],ghiCap:nhieuCap(it.co_quan)};
       hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;ds.push({a:'moi',c:x.cap,t:x.ten});return}
     const x=S.items.find(i=>i.id===r.val);if(!x)return;
