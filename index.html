@@ -367,11 +367,11 @@ function buildRows(S,res){
       if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
       r.cands=find(it,[it.cap]);r.val='new';return}
     if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
-    const byCode=it.ma_tthc?live.filter(x=>x.ma&&x.ma===it.ma_tthc&&(!it.hai||x.cap===it.cap)):[];
-    if(byCode.length===1&&r.act!=='moi'){const bc=byCode[0];
-      if(same(bc.ten,it.ten)||sim(it.ten,bc.ten)>=.7){r.val=bc.id;r.note='Khớp theo mã TTHC '+it.ma_tthc;if(r.act==='bai_bo')gone.add(bc.id);return}
-      r.need=true;r.cands=[{x:bc,s:1},...find(it,r.act==='sua_doi'?['tinh','xa']:[it.cap]).filter(o=>o.x.id!==bc.id)];
-      r.note=`Trùng mã TTHC ${it.ma_tthc} nhưng tên khác (Bộ: “${it.ten}”; danh mục: “${bc.ten}”) – thường là cùng một TTHC, xin xác nhận`;return}
+    let byCode=it.ma_tthc?live.filter(x=>x.ma&&x.ma===it.ma_tthc&&(!it.hai||x.cap===it.cap)):[];
+    if(byCode.length>1){const c=byCode.filter(x=>x.cap===it.cap);if(c.length)byCode=c} // cùng mã ở cả tỉnh và xã → lấy đúng cấp
+    if(byCode.length===1&&r.act!=='moi'){const bc=byCode[0];r.val=bc.id;r.cands=[{x:bc,s:1},...find(it,r.act==='sua_doi'?['tinh','xa']:[it.cap]).filter(o=>o.x.id!==bc.id)];
+      r.note=same(bc.ten,it.ten)?'Khớp theo mã TTHC '+it.ma_tthc:`Khớp theo mã TTHC ${it.ma_tthc}, tên khác – ${r.act==='sua_doi'?'sẽ đổi sang tên mới':'vẫn là một TTHC'} (tên cũ: “${bc.ten}”)`;
+      if(r.act==='bai_bo')gone.add(bc.id);return}
     const caps=r.act==='sua_doi'&&!it.hai?['tinh','xa']:[it.cap];
     r.cands=find(it,caps);
     let ex=live.filter(x=>x.cap===it.cap&&same(x.ten,it.ten));
@@ -1204,8 +1204,10 @@ function vImp(){
     const diff=(t.moi!=null&&(t.moi!==real('moi')||t.sua_doi!==real('sua_doi')||t.bai_bo!==real('bai_bo')));
     const dup=S.qds.some(q=>q.so===res.so_qd);
     const needN=rows.filter(r=>r.need&&r.val==='').length;
+    const cu=qdMoiHon(res.ngay);
     h+=`<div class="box"><h3>2. ${esc(qdText(res.so_qd,res.ngay))}</h3><div class="mut">${esc(res.ve_viec||'')}</div>
     ${fullDate(res.ngay)?'':'<div class="warn">AI không đọc được ngày ban hành. Chọn ngày để áp dụng: <input type="date" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>'}
+    ${cu?`<div class="err"><b>Không được áp dụng:</b> quyết định này ban hành ngày ${esc(fullDate(res.ngay))}, trước ${esc(qdText(cu.so,fullDate(cu.ngay)))} đã có trên dữ liệu.<br>Nếu AI đọc sai ngày, chọn lại ngày đúng: <input type="date" value="${isoDate(res.ngay)}" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>`:''}
     <div>AI đọc được: <b>${real('moi')}</b> mới, <b>${real('sua_doi')}</b> sửa đổi, <b>${real('bai_bo')}</b> bãi bỏ (quyết định ghi: ${t.moi??'?'} / ${t.sua_doi??'?'} / ${t.bai_bo??'?'}).</div>
     ${diff?'<div class="warn">Số lượng AI đọc được KHÁC số ghi ở Điều 1. Hãy đọc lại hoặc đối chiếu từng mục trước khi áp dụng.</div>':'<div class="ok">Số lượng khớp với Điều 1 của quyết định.</div>'}
     ${dup?'<div class="warn">Quyết định này đã được import trước đó. Áp dụng lần nữa sẽ ghi trùng lịch sử.</div>':''}</div>
@@ -1218,11 +1220,14 @@ function vImp(){
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
       ${r.cap==='trung_uong'||r.cap==='huyen'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
-    h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||!fullDate(res.ngay)?'disabled':''}>Áp dụng</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
+    h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||cu||!fullDate(res.ngay)?'disabled':''}>Áp dụng</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
   return h+vCho()+vDot()+vSnaps();
 }
+// Quyết định đã import có ngày ban hành muộn hơn ngày này (mới nhất); null = được áp dụng
+const qdMoiHon=ngay=>{const k=isoDate(ngay);return k&&S.qds.filter(q=>qdIso(q)>k).sort((a,b)=>qdIso(b).localeCompare(qdIso(a)))[0]||null};
 async function applyR(){
+  if(R&&qdMoiHon(R.res.ngay))return alert('Quyết định này ban hành trước dữ liệu đã có nên không được áp dụng.');
   if(SNAP_BUSY)return;const cur=R;SNAP_BUSY=true;
   try{await takeSnap('Import '+qdText(cur.res.so_qd,cur.res.ngay))}
   catch(e){console.error(e);alert('Không lưu được mốc khôi phục nên CHƯA áp dụng: '+(e.code||'')+' '+e.message);return}
@@ -1239,6 +1244,7 @@ async function applyR(){
       const x={id:'n'+Date.now()+'_'+r.i,cap:r.cap,nhom:nh,ten:it.ten,qd:so,linhVuc:cleanLv(it.linh_vuc||res.linh_vuc)||nh,ma:it.ma_tthc||'',tt:'moi',status:'hh',ls:[],noiDung:r.nd||{},ver:0,vers:[],ghiCap:nhieuCap(it.co_quan)};
       hist(x,'Thêm mới');let at=-1;S.items.forEach((y,k)=>{if(y.cap===r.cap&&y.nhom===nh)at=k});at<0?S.items.push(x):S.items.splice(at+1,0,x);nM++;ds.push({a:'moi',c:x.cap,t:x.ten});return}
     const x=S.items.find(i=>i.id===r.val);if(!x)return;
+    if(it.ma_tthc&&x.ma===it.ma_tthc&&it.ten)x.ten=it.ten; // Bộ sửa tên TTHC → lấy tên mới
     x.qd=so;if(it.ma_tthc)x.ma=it.ma_tthc;if(it.co_quan)x.ghiCap=nhieuCap(it.co_quan);
     if(r.nd&&!ndEmpty(r.nd)){x.noiDung=x.noiDung||{};NDF.forEach(([k])=>{if((r.nd[k]||'').trim())x.noiDung[k]=r.nd[k]})}
     if(x.tt!=='moi')x.tt='sua';hist(x,'Sửa đổi, bổ sung');nS++;ds.push({a:'sua',c:x.cap,t:x.ten});
