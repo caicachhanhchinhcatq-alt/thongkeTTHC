@@ -1116,6 +1116,11 @@ function catMuc(parts,ten){if(parts.some(p=>!p.text))return null;
   const dau=dong.map((l,i)=>re.test(l)?i:-1).filter(i=>i>=0);
   const muc=dau.map((i,k)=>({ten:dong[i].replace(re,'').replace(/[\s.;:|*]+$/,''),text:dong.slice(i,dau[k+1]).join('\n')})).filter(m=>m.text.length>200); // bỏ dòng mục lục
   let c=muc.filter(m=>norm(m.ten)===norm(ten));if(!c.length)c=muc.filter(m=>tachDuoi(m.ten)[0]===tachDuoi(ten)[0]);
+  if(!c.length){ // Dự phòng: tiêu đề không theo mẫu “Thủ tục: …” → lấy dòng đứng ngay trên “Trình tự thực hiện” làm tên mục
+    const td=dong.map((l,i)=>/^[\s|*#\-]*(?:(?:\d+|[a-zđ])\s*[.)]\s*)?trình tự(?:, cách thức)? thực hiện/i.test(l)?i:-1).filter(i=>i>=0)
+      .map(i=>{let j=i-1;while(j>=0&&!dong[j].trim())j--;return j}).filter(j=>j>=0);
+    const ds=td.map((i,k)=>({ten:dong[i].replace(/^[\s|*#\-]*(?:\d+\s*[.)]\s*)?(?:(?:tên\s+)?thủ tục(?: hành chính)?\s*[:.\-–]?\s*)?/i,'').replace(/[\s.;:|*]+$/,''),text:dong.slice(i,td[k+1]).join('\n')}));
+    c=ds.filter(m=>norm(m.ten)===norm(ten));if(!c.length)c=ds.filter(m=>tachDuoi(m.ten)[0]===tachDuoi(ten)[0])}
   return c.length?{ten:c[0].ten,parts:[{text:c.map(m=>m.text).join('\n\n')}]}:null}
 async function aiFill(){
   const st=$('#e_aist');st.innerHTML='';const bt=$('#e_ai');bt.disabled=true;
@@ -1124,7 +1129,7 @@ async function aiFill(){
     let parts=await readFiles($('#e_file').files);const cat=catMuc(parts,ten);if(cat)parts=cat.parts;st.innerHTML='<div class="ok">Đang đọc…</div>';
     const r=await gemNd(parts,promptC(ten)+` Thủ tục đang cần thuộc ${$('#e_cap').value==='tinh'?'cấp tỉnh':'cấp xã'}; nếu tài liệu có phần riêng cho nhiều cấp thì chỉ lấy đúng cấp này.`,m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
     const j=parseJSON(r.text,r.meta),o=mapAI(j);let n=0;
-    if((!cat&&j.tim_thay===false)||ndEmpty(o))throw new AIErr('notfound','File không có nội dung của thủ tục này','Chưa điền mục nào. Kiểm tra lại tên thủ tục hoặc chọn đúng file.');
+    if((!cat&&j.tim_thay===false)||ndEmpty(o))throw new AIErr('notfound','File không có nội dung của thủ tục này','Chưa điền mục nào. Kiểm tra lại tên thủ tục hoặc chọn đúng file.',`Cắt đúng mục trong file: ${cat?'có':'không'} • gửi ${parts.reduce((t,p)=>t+(p.text||'').length,0)} ký tự • AI tim_thay=${j.tim_thay} • ${r.meta}`);
     const thay=cat?cat.ten:j.ten_trong_file;
     if(norm(thay)!==norm(ten)&&!confirm(hoiTen(ten,thay,$('#e_cap').value))){st.innerHTML='<div class="warn">Đã hủy, chưa điền mục nào.</div>';bt.disabled=false;return}
     document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{const v=o[t.dataset.f];if(v&&v.trim()){t.value=v;n++}});
