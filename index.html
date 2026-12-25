@@ -450,7 +450,19 @@ async function syncBB(){ // bổ sung cảnh báo cho TTHC đã bãi bỏ từ t
   try{const b=db.batch(),u=bbOps(b),l=lvOps(b);if(!u.length&&!l.length)return;await b.commit();u.forEach(([k,j])=>sentPub.set(k,j));l.forEach(([k,j])=>sentLV.set(k,j))}catch(e){console.error(e);toast('Chưa cập nhật được cảnh báo bãi bỏ lên trang QR','err')}
 }
 const metaOf=()=>({nhom:S.nhom,qds:S.qds,cfg:S.cfg,title:S.title,order:S.items.map(x=>x.id)});
+// Tên lĩnh vực thống nhất KHÔNG có chữ “Lĩnh vực” ở đầu; trả về true nếu có sửa
+function chuanLv(){const bo=n=>{const t=String(n||'').normalize('NFC');return /^\s*lĩnh vực\s+/i.test(t)?cleanLv(t):n};let doi=false;
+  const ten=new Set([...S.items.map(x=>x.nhom),...(S.nhom.tinh||[]),...(S.nhom.xa||[])]);
+  ten.forEach(old=>{const t=bo(old);if(t===old)return;doi=true;
+    const co=[...ten].find(n=>n!==old&&bo(n)===n&&norm(n)===norm(t)),moi=co||t; // đã có lĩnh vực cùng tên thì gộp
+    const k=S.cfg.lvk=S.cfg.lvk||{};if(!co&&!k[moi])k[moi]=lvKey(old);delete k[old]; // giữ mã QR niêm yết đã in
+    S.items.forEach(x=>{if(x.nhom===old)x.nhom=moi});
+    ['tinh','xa'].forEach(c=>{S.nhom[c]=[...new Set((S.nhom[c]||[]).map(n=>n===old?moi:n))]});
+    const of=S.cfg.ny&&S.cfg.ny.of;if(of&&of[old]){of[moi]=of[moi]||of[old];delete of[old]}});
+  S.items.forEach(x=>{const t=bo(x.linhVuc);if(t!==x.linhVuc){x.linhVuc=t;doi=true}});
+  return doi}
 async function save(){
+  chuanLv();
   if(!db){localStorage.setItem('tthc_v1',JSON.stringify(S));return}
   try{
     const b=db.batch();let n=0;const mj=JSON.stringify(metaOf());
@@ -1753,12 +1765,12 @@ async function boot(){
   if(cfg&&window.firebase){try{firebase.initializeApp(cfg);db=firebase.firestore();auth=firebase.auth()}catch(e){console.error(e);db=null}}
   if(route)return viewPublic(route[1],+route[2]);
   if(lv)return viewLV(lv[1],lv[2]);
-  if(!db){const l=localStorage.getItem('tthc_v1');S=l?JSON.parse(l):blank();S.items.forEach(x=>{x.noiDung=x.noiDung||{};x.vers=x.vers||[];x.ver=x.ver||0});S.cfg.baseUrl=S.cfg.baseUrl||'';render();return}
+  if(!db){const l=localStorage.getItem('tthc_v1');S=l?JSON.parse(l):blank();S.items.forEach(x=>{x.noiDung=x.noiDung||{};x.vers=x.vers||[];x.ver=x.ver||0});S.cfg.baseUrl=S.cfg.baseUrl||'';if(chuanLv())save();render();return}
   S=blank();
   auth.onAuthStateChanged(async u=>{USER=u;if(!u){renderLogin();return}
     $('#app').innerHTML='<div class="box">Đang tải dữ liệu…</div>';
     try{await loadCloud()}catch(e){$('#app').innerHTML=`<div class="err">Không tải được dữ liệu: ${esc(e.code||e.message)}${e.code==='permission-denied'?'<br>Chưa dán/publish quy tắc Firestore (Cài đặt, bước 6).':''}</div><button class="b alt" onclick="auth.signOut()">Đăng xuất</button>`;return}
-    render();syncBB()});
+    if(chuanLv())save();render();syncBB()});
 }
 boot();
 </script>
