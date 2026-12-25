@@ -353,6 +353,14 @@ const cleanLv=t=>{t=String(t||'').replace(/^\s*lĩnh vực\s+/i,'').trim();retur
 function guessNhom(S,it,meta){const gs=S.nhom[it.cap]||[];const lv=cleanLv(it.linh_vuc||meta.linh_vuc);let best='',bs=0;gs.forEach(g=>{const s=sim(lv,g);if(s>bs){bs=s;best=g}});return bs>=.8?best:(lv||gs[0]||'')}
 const tokSet=s=>new Set(norm(s).split(' ').filter(Boolean));
 function lvMatch(lv,x){const A=tokSet(lv);if(!A.size)return true;return [x.nhom,x.linhVuc].some(s=>{const B=tokSet(s);if(!B.size)return false;let i=0;A.forEach(w=>{if(B.has(w))i++});return i/Math.min(A.size,B.size)>=.9})}
+/* Thủ tục không thuộc địa phương: mỗi dòng trong cfg.loaiTru là một cụm từ, có trong TÊN thủ tục thì loại */
+const ltChuan=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
+const ltKhop=(ten,ds)=>{const t=ltChuan(ten);return String(ds||'').split('\n').map(ltChuan).filter(Boolean).find(k=>t.includes(k))||''};
+const NGOAI='Không thuộc phạm vi giải quyết của Công an địa phương';
+// Đưa thủ tục khớp ra khỏi danh mục (giữ dữ liệu, status 'bb' + cờ ngoai); bỏ cụm từ thì tự trở lại
+function ltApDung(items,ds){items.forEach(x=>{const k=ltKhop(x.ten,ds);
+  if(k&&x.status!=='bb'){x.ngoai=1;x.ttCu=x.tt||'';x.status='bb';x.tt=''}
+  else if(!k&&x.ngoai){x.status='hh';x.tt=x.ttCu||'';delete x.ngoai;delete x.ttCu}})}
 function buildRows(S,res){
   /* Quy tắc: THÊM MỚI → thêm thẳng. BÃI BỎ → trùng tên thì bãi bỏ ngay, lệch chữ thì hỏi, không có gì gần giống thì bỏ qua.
      SỬA ĐỔI → trùng tên cùng cấp thì tự khớp, còn lại người dùng chọn TTHC của tỉnh/xã được sửa. Cấp trung ương: bỏ qua (trừ sửa đổi: cho chọn). */
@@ -362,6 +370,7 @@ function buildRows(S,res){
   const find=(it,caps)=>live.filter(x=>caps.includes(x.cap)).map(x=>({x,s:(it.ma_tthc&&x.ma&&x.ma===it.ma_tthc)?1:sim(it.ten,x.ten)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).slice(0,6);
   const gone=new Set();
   rows.forEach(r=>{const it=r.src;const tw=it.cap==='trung_uong';
+    const lt=ltKhop(it.ten,S.cfg&&S.cfg.loaiTru);if(lt){r.val='skip';r.note=`${NGOAI} (tên có cụm “${lt}” – xem Cài đặt)`;return}
     if(it.cap==='huyen'){r.val='skip';r.note='Cấp huyện đã bãi bỏ – không đưa vào danh mục';return}
     if(r.act==='moi'){
       if(tw){r.val='skip';r.note='Cấp trung ương – không thuộc danh mục của Công an tỉnh';return}
@@ -433,7 +442,7 @@ const fbCfg=()=>{if(FB_CONFIG)return FB_CONFIG;const e=fbExt();if(e)return e;try
 /* ===== Lưu trữ: local hoặc Firestore (mỗi TTHC 1 tài liệu) ===== */
 const sent=new Map();
 // Trạng thái công khai của mã QR: pub/{id}__latest = {ver} hoặc {ver,bb} nếu TTHC đã bãi bỏ
-const bbText=x=>x.status!=='bb'?'':((x.ls||[]).filter(h=>h.act==='Bãi bỏ').pop()||{}).qd||'Bãi bỏ thủ công';
+const bbText=x=>x.status!=='bb'?'':x.ngoai?NGOAI:((x.ls||[]).filter(h=>h.act==='Bãi bỏ').pop()||{}).qd||'Bãi bỏ thủ công';
 const latestDoc=x=>x.status==='bb'?{ver:x.ver,bb:bbText(x)}:{ver:x.ver};
 const sentPub=new Map(); // bản __latest đã ghi; chưa có thì coi là chưa bãi bỏ
 function bbOps(b){return S.items.filter(x=>x.ver).map(x=>[x.id,JSON.stringify(latestDoc(x)),x]).filter(([id,j,x])=>j!==(sentPub.get(id)||JSON.stringify({ver:x.ver}))).map(([id,j,x])=>{b.set(db.collection('pub').doc(id+'__latest'),latestDoc(x));return [id,j]})}
@@ -590,7 +599,7 @@ function render(){
   const zw=document.querySelector('#app .zoomwrap');if(zw)document.body.appendChild(zw); // đưa ra ngoài để phủ cả thanh bên và tiêu đề
   hydrate();
 }
-const tagOf=x=>x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
+const tagOf=x=>x.ngoai?'<span class="tag nol">Không thuộc địa phương</span>':x.status==='bb'?'<span class="tag bb">Bãi bỏ</span>':x.tt==='moi'?'<span class="tag moi">Mới</span>':x.tt==='sua'?'<span class="tag sua">Sửa đổi</span>':'';
 
 /* ===== Đăng nhập ===== */
 function renderLogin(msg){
@@ -793,7 +802,7 @@ function vDm(){
     if(!DMALL&&!OPEN.has(x.cap+'|'+g))return;n++;
     const emp=ndEmpty(x.noiDung),dirty=isDirty(x)&&!emp;
     h+=`<tr class="click ${x.status==='bb'?'bb':''}" onclick="edit('${x.id}')"><td class="c">${n}</td><td class="n">${esc(x.ten)}${x.ghiCap?`<div class="mut">${esc(kemCQ(x.ghiCap,(x.noiDung||{}).coQuan))}</div>`:''}${x.ma?`<div class="mut">Mã TTHC: ${esc(x.ma)}</div>`:''}</td><td class="c">${esc(x.qd)}</td><td class="c">${tagOf(x)}${x.status!=='bb'&&emp?' <span class="tag nol">chưa có nội dung</span>':''}${dirty?' <span class="tag wait">chờ chấp nhận</span>':''}</td><td class="c">${(x.ls||[]).slice(-1).map(h=>`<span class="mut">${esc(h.qd)}</span>`).join('')}</td><td class="c">${x.ver&&x.status!=='bb'?`<img class="qrs" data-q="${esc(pubUrl(x))}"><div class="mut">v${x.ver}</div>`:''}</td></tr>`});
-  const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ (lưu trữ)')}</select>`;
+  const sel=`<select onchange="FILTER=this.value;render()">${chip('all','Hiện hành')}${chip('moi','Mới')}${chip('sua','Sửa đổi')}${chip('bb','Bãi bỏ (đợt này)')}${chip('wait','Chờ chấp nhận (QR mới)')}${chip('nocontent','Chưa có nội dung')}${chip('noqr','Chưa phát hành QR')}${chip('noma','Chưa có mã TTHC')}${chip('old','Đã bãi bỏ / ngoài địa phương (lưu trữ)')}</select>`;
   const chk=`<label class="row xemhet" style="gap:8px;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" ${DMALL?'checked':''} onchange="DMALL=this.checked;render()"> Xem hết các thủ tục</label>`,cnt=`<span class="mut">${DMALL?list.length+' TTHC':new Set(list.map(x=>x.cap+'|'+x.nhom)).size+' lĩnh vực / '+list.length+' TTHC'}</span>`;
   const tbl=`<div class="tw"><table class="dmt"><colgroup><col style="width:48px"><col><col style="width:150px"><col style="width:140px"><col style="width:150px"><col style="width:84px"></colgroup><tr><th class="c">STT</th><th>Tên thủ tục hành chính</th><th class="c">Số quyết định</th><th class="c">Trạng thái</th><th class="c">Văn bản thay đổi gần nhất</th><th class="c">Mã QR</th></tr>${h||'<tr><td colspan="6" class="mut">Không có.</td></tr>'}</table></div>`;
   if(ZOOM)return `<div class="zoomwrap"><div class="row">${sel}${dvSel()}${chk}${cnt}<span class="sp"></span><button class="b alt" onclick="ZOOM=false;render()">Thu nhỏ (Esc)</button></div>${tbl}</div>`;
@@ -859,7 +868,7 @@ function edit(id,tab){
    ${fields}</div>
   
   ${(x.ls||[]).length?`<label>Lịch sử thay đổi danh mục</label>${x.ls.map(h=>`<div class="hist">• ${esc(h.act)} – ${esc(h.qd)}${h.dot?' <span class="mut">(đã công khai: '+esc(h.dot)+')</span>':''}</div>`).join('')}`:''}
-  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}${id&&!x.ver?`<button class="b alt" onclick="delTt('${id}')">Xóa (trùng, nhập nhầm)</button>`:''}</div></div></div>`;
+  <div class="row acts"><button class="b alt up" aria-label="Lên đầu nội dung" onclick="this.closest('.dl').scrollTo({top:0,behavior:'smooth'})">↑</button><button class="b" onclick="saveEdit()">Lưu</button><button class="b alt" onclick="$('#dlg').close()">Đóng</button><span class="sp"></span>${id&&x.status!=='bb'?'<button class="b red" onclick="manualAbolish()">Bãi bỏ TTHC này</button>':''}${id&&x.status==='bb'&&!x.ngoai?'<button class="b alt" onclick="restore()">Khôi phục</button>':''}${id&&!x.ver?`<button class="b alt" onclick="delTt('${id}')">Xóa (trùng, nhập nhầm)</button>`:''}</div></div></div>`;
   if(id)$('#dv_xem').innerHTML=viewPane();
   $('#dlg').showModal();if(x.ver)qrUrl(pubUrl(x),220).then(u=>{const im=$('#e_qr');if(im)im.src=u});
 }
@@ -1402,7 +1411,7 @@ async function viewPublic(id,ver){
     const nd=d.noiDung||{};
     document.getElementById('pubt').textContent=`Công an tỉnh ${d.tinh||'Tuyên Quang'} • Thông tin công khai`;
     pc().innerHTML=`${history.length>1?'<button class="b alt sm" onclick="history.back()">← Quay lại</button>':''}<h2>${esc(d.ten)}</h2><div class="mut">${d.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(d.nhom)} • Phiên bản ${d.ver} (${esc(d.ngay)}) • ${esc(d.qd||'')}</div>
-    ${bb?`<div class="err"><b>Thủ tục đã bị bãi bỏ${bb==='Bãi bỏ thủ công'?'':' theo '+esc(bb)}.</b><br>Nội dung dưới đây chỉ để tham khảo, không còn áp dụng.</div>`:''}
+    ${bb===NGOAI?`<div class="err"><b>${NGOAI}.</b></div>`:bb?`<div class="err"><b>Thủ tục đã bị bãi bỏ${bb==='Bãi bỏ thủ công'?'':' theo '+esc(bb)}.</b><br>Nội dung dưới đây chỉ để tham khảo, không còn áp dụng.</div>`:''}
     ${latest>d.ver?`<div class="warn">Đã có phiên bản mới hơn (v${latest}). <a href="#/xem/${esc(id)}/${latest}" onclick="setTimeout(()=>location.reload(),50)">Xem bản mới nhất</a></div>`:''}
     ${NDF.map(([k,t])=>(nd[k]||'').trim()?`<div class="f"><b>${t}</b><div>${esc(nd[k])}</div></div>`:'').join('')||'<div class="mut">Chưa có nội dung.</div>'}`;
   }catch(e){pc().innerHTML=`<div class="err">Không tải được nội dung: ${esc(e.code||e.message)}</div>`}
@@ -1493,7 +1502,8 @@ async function importDM(f){
       const d=blank(),same=tinh===tinhName();
       d.items=p.items.map((x,i)=>({id:id+'_'+(i+1),...x}));d.nhom=p.nhom;d.title=p.title||S.title;
       d.cfg={...d.cfg,...S.cfg,tinh,goc:n,soQD:''};
-      if(!same){d.cfg.nguoiKy='';d.cfg.canCu=d.cfg.canCu.split('\n').filter(l=>!l.includes('1058/QĐ-CAT')).join('\n')}
+      if(!same){d.cfg.loaiTru='';d.cfg.nguoiKy='';d.cfg.canCu=d.cfg.canCu.split('\n').filter(l=>!l.includes('1058/QĐ-CAT')).join('\n')}
+      ltApDung(d.items,d.cfg.loaiTru);
       return d;
     },'Nhập danh mục từ Excel','Đã nhập danh mục '+n.t+' TTHC');
   }catch(e){console.error(e);alert('Không đọc được file (chỉ nhận .xlsx): '+e.message)}
@@ -1509,6 +1519,9 @@ function wipeAll(){
 function vCd(){
   return `<div class="box"><h3>Giao diện</h3><div class="mut" style="margin-bottom:10px">Chọn 1 trong 10 phong cách màu (áp dụng cả màn hình đăng nhập, lưu trên trình duyệt này).</div>${themeSw(false)}</div>
   <div class="box" id="inst"><h3>Cài ứng dụng ra màn hình</h3><div class="row"><button class="b" onclick="installApp()">Cài ứng dụng</button></div><div class="mut" style="margin-top:8px">• <b>Máy tính (Chrome/Edge):</b> bấm nút trên, hoặc biểu tượng cài đặt ở cuối thanh địa chỉ.<br>• <b>Android (Chrome):</b> menu ⋮ → “Cài đặt ứng dụng” / “Thêm vào màn hình chính”.<br>• <b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào Màn hình chính”.<br>Cần mở bằng địa chỉ https (GitHub Pages). Muốn cài như app thật thì để file <code>sw.js</code> cạnh <code>index.html</code>.</div></div>
+  <div class="box"><h3>Thủ tục không thuộc địa phương</h3><div class="mut">Mỗi dòng một cụm từ. Thủ tục có cụm từ đó trong tên sẽ không tính vào danh mục và tự bỏ qua khi import. Nên ghi cụm dài, cụ thể (ví dụ “biên giới Việt Nam – Lào”), vì cụm ngắn như “đường sắt” có thể loại nhầm thủ tục đường bộ.</div>
+  <textarea id="lt" rows="4" placeholder="chung đường biên giới với Lào">${esc(S.cfg.loaiTru||'')}</textarea>
+  <div class="row" style="margin-top:6px"><button class="b alt" onclick="ltXem()">Xem trước</button><button class="b" onclick="ltLuu()">Lưu &amp; áp dụng</button></div><div id="ltkq"></div></div>
   <div class="box"><h3>Gemini (đọc quyết định)</h3>${gkBox()}<div class="row"><button class="b alt" onclick="gkAdd()">+ Thêm API</button><input id="gm" value="${esc(localStorage.getItem('gemini_model')||'gemini-2.5-flash')}" style="width:200px"><button class="b" onclick="gkSave()">Lưu</button></div><div class="mut">Key đang dùng hết hạn mức hoặc bị từ chối thì phần mềm tự chuyển sang key kế tiếp. Hạn mức tính theo dự án Google, nên hai key cùng một dự án dùng chung hạn mức. Khi đã đăng nhập Firebase, bấm Lưu thì key và model được dùng chung cho mọi máy (ai đăng nhập được đều xem được key); máy khác tải lại trang để nhận.</div></div>
   <div class="box"><h3>Địa chỉ website (đích của mã QR)</h3><div class="row"><input id="bu" value="${esc(S.cfg.baseUrl||'')}" placeholder="${esc(baseUrl()||'https://tên.github.io/tthc/')}" style="min-width:380px"><button class="b" onclick="S.cfg.baseUrl=$('#bu').value.trim();save();render();toast(S.cfg.baseUrl?'Đã lưu địa chỉ website':'Đã xóa địa chỉ website – dùng địa chỉ trang hiện tại')">Lưu</button></div>
   <div class="mut">Là địa chỉ trang này sau khi đưa lên GitHub Pages (bắt đầu bằng https). Mã QR = địa chỉ này + <code>#/xem/mã-TTHC/số-phiên-bản</code>. Đổi địa chỉ thì phải xuất lại danh mục để QR mới có hiệu lực. Hiện dùng: <b>${esc(baseUrl()||'(chưa có)')}</b></div></div>
@@ -1535,6 +1548,13 @@ function vCd(){
   <label class="b alt" style="cursor:pointer">Khôi phục từ file<input type="file" accept=".json" style="display:none" onchange="restoreFile(this.files[0])"></label>
 </div></div>`;
 }
+// Thủ tục sẽ bị loại nếu dùng danh sách cụm từ ds (gồm cả thủ tục đã loại trước đó)
+const ltDs=ds=>S.items.filter(x=>(x.status!=='bb'||x.ngoai)&&ltKhop(x.ten,ds));
+const ltList=L=>L.map(x=>`• (${x.cap==='tinh'?'tỉnh':'xã'}) ${x.ten}`);
+function ltXem(){const L=ltDs($('#lt').value);$('#ltkq').innerHTML=`<div class="warn"><b>${L.length}</b> thủ tục không tính vào danh mục:<br>${ltList(L).map(esc).join('<br>')}</div>`}
+function ltLuu(){const ds=$('#lt').value.trim(),L=ltDs(ds),ve=S.items.filter(x=>x.ngoai&&!ltKhop(x.ten,ds)).length;
+  if(!confirm(`${L.length} thủ tục không tính vào danh mục, ${ve} thủ tục được đưa trở lại.\n\n${ltList(L).slice(0,15).join('\n')}${L.length>15?'\n… (bấm “Xem trước” để xem đủ)':''}\n\nÁp dụng?`))return;
+  S.cfg.loaiTru=ds;ltApDung(S.items,ds);save();render();toast('Đã áp dụng danh sách loại trừ')}
 function restoreFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{let t;try{t=JSON.parse(r.result);if(!Array.isArray(t.items)||!t.cfg||!t.nhom)throw 0}catch(e){alert('File không hợp lệ');return}
     if(confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?'))safeReplace(()=>t,'Phục hồi từ file','Đã phục hồi từ file')};r.readAsText(f)}
 /* ===== Khởi động ===== */
