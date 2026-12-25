@@ -1010,7 +1010,7 @@ async function gemNd(parts,prompt,say){
     for(const g of ND_GROUPS){
       say&&say('Bị chặn RECITATION, đang đọc riêng từng nhóm mục …');
       try{const r=await gem([...parts,{text:prompt+`\nCHỈ điền các khóa sau: ${g.join(', ')}. Các khóa còn lại để "".`}]);
-        const j=parseJSON(r.text,r.meta);g.forEach(k=>{if(j&&j[k])out[k]=j[k]});ok++}
+        const j=parseJSON(r.text,r.meta);if(j&&j.tim_thay===false)out.tim_thay=false;if(j&&j.ten_trong_file)out.ten_trong_file=j.ten_trong_file;g.forEach(k=>{if(j&&j[k])out[k]=j[k]});ok++}
       catch(e2){if(!(e2 instanceof AIErr)||e2.kind!=='recitation')throw e2;fail.push(...g);last=e2}
     }
     if(!ok)throw last;
@@ -1090,21 +1090,31 @@ Quy tắc:
 - ma_tthc: lấy từ cột “Số hồ sơ TTHC” nếu có, nếu không để "".
 - tong: số lượng ghi ở Điều 1 của quyết định.
 Không đọc nội dung chi tiết ở bước này. Không thêm chữ nào ngoài JSON.`;
-const promptB=(ten,cap)=>`Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${({tinh:'cấp tỉnh',xa:'cấp xã',trung_uong:'cấp trung ương'})[cap]||'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và gõ lại nội dung từ file tải lên của từng mục. Trả về DUY NHẤT JSON:
+const KHONG_BIA=' TUYỆT ĐỐI không tự viết, không suy đoán, không lấy nội dung của thủ tục khác. Thêm khóa "tim_thay" (true/false): chỉ true khi tài liệu có NỘI DUNG CHI TIẾT của đúng thủ tục này (chỉ có tên trong bảng danh mục thì là false); false thì để "" mọi mục.';
+const promptB=(ten,cap)=>`${KHONG_BIA.trim()}
+Trong tài liệu có Phần II (nội dung cụ thể từng TTHC). Hãy tìm đúng thủ tục “${ten}” ở ${({tinh:'cấp tỉnh',xa:'cấp xã',trung_uong:'cấp trung ương'})[cap]||'cấp xã'} (nếu cùng tên xuất hiện ở nhiều cấp, chỉ lấy đúng cấp này) và gõ lại nội dung từ file tải lên của từng mục. Trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
 Tương ứng: Trình tự thực hiện; Cách thức thực hiện; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng thực hiện; Cơ quan thực hiện (gồm cơ quan thực hiện và có thẩm quyền); Kết quả thực hiện; Phí, lệ phí; Tên mẫu đơn, mẫu tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý. Giữ nguyên các bước, gạch đầu dòng, xuống dòng bằng \\n. Nếu văn bản CÓ ghi mục đó thì gõ lại đúng chữ đã ghi, kể cả khi chỉ là “Không”, “Không có” hay “Không thu lệ phí” (KHÔNG được để trống); chỉ để "" khi văn bản hoàn toàn không có mục đó. ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
-const promptC=ten=>`Tài liệu này là nội dung thủ tục hành chính “${ten}”. Gõ lại nội dung từ file tải lên của từng mục và trả về DUY NHẤT JSON:
+const promptC=ten=>`Hãy tìm trong tài liệu thủ tục hành chính “${ten}” (tài liệu có thể KHÔNG có thủ tục này).${KHONG_BIA} Thêm khóa "ten_trong_file": chép đúng tên thủ tục ghi ở đầu phần nội dung bạn lấy. Gõ lại nội dung từ file tải lên của từng mục và trả về DUY NHẤT JSON:
 {"trinh_tu":"","cach_thuc":"","ho_so":"","thoi_han":"","doi_tuong":"","co_quan":"","ket_qua":"","phi":"","mau_don":"","yeu_cau":"","can_cu":""}
 (Trình tự; Cách thức; Thành phần, số lượng hồ sơ; Thời hạn giải quyết; Đối tượng; Cơ quan thực hiện; Kết quả; Phí, lệ phí; Mẫu đơn, tờ khai; Yêu cầu, điều kiện; Căn cứ pháp lý). Xuống dòng bằng \\n. Nếu văn bản CÓ ghi mục đó thì gõ lại đúng chữ đã ghi, kể cả khi chỉ là “Không”, “Không có” hay “Không thu lệ phí” (KHÔNG được để trống); chỉ để "" khi văn bản hoàn toàn không có mục đó. ${CANCU_RULE} ${BREAK_RULE} Không thêm chữ ngoài JSON.`;
+// Mục có dưới 70% số đoạn chữ (8 từ) tìm thấy trong file → nghi ngờ. null = có PDF/ảnh nên không đối chiếu được
+function mucLa(o,parts){if(parts.some(p=>!p.text))return null;
+  const chuan=t=>norm(tidyCanCu(stripBreak(String(t)))),kho=' '+chuan(parts.map(p=>p.text).join('\n'))+' ';
+  return NDF.filter(([k])=>{const d=[];String(o[k]||'').split('\n').forEach(l=>{const w=chuan(l).split(' ').filter(Boolean);for(let i=0;i<w.length;i+=8){const c=w.slice(i,i+8);if(c.length>=4)d.push(' '+c.join(' ')+' ')}});
+    return d.length&&d.filter(c=>kho.includes(c)).length<d.length*.7}).map(f=>f[1])}
 async function aiFill(){
   const st=$('#e_aist');st.innerHTML='';const bt=$('#e_ai');bt.disabled=true;
   try{
     const ten=$('#e_ten').value.trim();if(!ten)throw new AIErr('noten','Chưa có tên TTHC','Nhập tên thủ tục trước để AI biết cần lấy nội dung nào.');
     const parts=await readFiles($('#e_file').files);st.innerHTML='<div class="ok">Đang đọc…</div>';
     const r=await gemNd(parts,promptC(ten),m=>st.innerHTML=`<div class="ok">${esc(m)}</div>`);
-    const o=mapAI(parseJSON(r.text,r.meta));let n=0;
+    const j=parseJSON(r.text,r.meta),o=mapAI(j);let n=0;
+    if(j.tim_thay===false||ndEmpty(o))throw new AIErr('notfound','File không có nội dung của thủ tục này','Chưa điền mục nào. Kiểm tra lại tên thủ tục hoặc chọn đúng file.');
+    if(norm(j.ten_trong_file)!==norm(ten)&&!confirm(`Tên thủ tục không trùng nhau.\n\nBạn đang nhập: ${ten}\nAI lấy từ: ${j.ten_trong_file||'(không xác định được)'}\n\nChỉ bấm OK nếu chắc chắn đây là cùng một thủ tục.`)){st.innerHTML='<div class="warn">Đã hủy, chưa điền mục nào.</div>';bt.disabled=false;return}
     document.querySelectorAll('#dlg textarea[data-f]').forEach(t=>{const v=o[t.dataset.f];if(v&&v.trim()){t.value=v;n++}});
-    st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`;toast(`Đã điền ${n}/11 mục từ file`);
+    const la=mucLa(o,parts);
+    st.innerHTML=`<div class="ok">Đã điền ${n}/11 mục. Hãy kiểm tra rồi bấm Lưu.</div>`+(la===null?'<div class="warn">File PDF/ảnh: phần mềm không tự đối chiếu được chữ, hãy so với bản gốc.</div>':la.length?`<div class="err"><b>Không tìm thấy trong file, có thể AI tự viết:</b> ${la.join('; ')}. Đối chiếu kỹ trước khi lưu.</div>`:'<div class="ok">Đã đối chiếu: chữ trong các mục khớp với file.</div>');toast(`Đã điền ${n}/11 mục từ file`);
   }catch(e){st.innerHTML=errHtml(e)}
   bt.disabled=false;
 }
@@ -1166,7 +1176,7 @@ async function fetchContents(){
   R.busy=false;const e=$('#aistat');if(e)e.innerHTML='';render();
 }
 async function readOne(r){
-  try{const j=await gemNd(R.parts,promptB(r.src.ten,r.cap));r.nd=mapAI(parseJSON(j.text,j.meta));r.noiBlock=j.blocked||[];r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
+  try{const j=await gemNd(R.parts,promptB(r.src.ten,r.cap));const d=parseJSON(j.text,j.meta);r.nd=mapAI(d.tim_thay===false?{}:d);r.noiBlock=j.blocked||[];r.noiSt=ndEmpty(r.nd)?'empty':'ok'}
   catch(e){r.noiSt='err';r.noiErr=e}
 }
 const hasBrk=o=>NDF.some(f=>String((o||{})[f[0]]||'').indexOf('¶')>=0);
