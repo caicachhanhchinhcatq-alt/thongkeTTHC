@@ -1262,7 +1262,7 @@ const NEWG='__new__';
 const nhomOpts=(cap,cur)=>[...new Set([...(S.nhom[cap]||[]),cur])].filter(Boolean).map(g=>`<option ${g===cur?'selected':''}>${esc(g)}</option>`).join('')+`<option value="${NEWG}">＋ Nhập nhóm khác…</option>`;
 function setNhom(i,sel){const r=R.rows[i];let v=sel.value;
   if(v===NEWG){v=(prompt('Tên nhóm lĩnh vực mới:','')||'').trim();if(!v){sel.innerHTML=nhomOpts(r.cap,r.nhom);return}}
-  r.nhom=v;sel.innerHTML=nhomOpts(r.cap,v)}
+  r.nhom=v;render()}
 function pickNhomD(sel){let v=sel.value;
   if(v===NEWG){v=(prompt('Tên nhóm lĩnh vực mới:','')||'').trim();if(!v){sel.innerHTML=nhomOpts($('#e_cap').value,sel.dataset.prev);return}}
   sel.dataset.prev=v;sel.innerHTML=nhomOpts($('#e_cap').value,v)}
@@ -1275,10 +1275,10 @@ function vImp(){
     const diff=(t.moi!=null&&(t.moi!==real('moi')||t.sua_doi!==real('sua_doi')||t.bai_bo!==real('bai_bo')));
     const dup=S.qds.some(q=>q.so===res.so_qd);
     const needN=rows.filter(r=>r.need&&r.val==='').length;
-    const cu=qdMoiHon(res.ngay),dung=cu?qdDung(rows):[];
+    const cu=qdMoiHon(res.ngay,rows),dung=cu?qdDung(rows):[];
     h+=`<div class="box"><h3>2. ${esc(qdText(res.so_qd,res.ngay))}</h3><div class="mut">${esc(res.ve_viec||'')}</div>
     ${fullDate(res.ngay)?'':'<div class="warn">AI không đọc được ngày ban hành. Chọn ngày để áp dụng: <input type="date" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>'}
-    ${cu?`<div class="${dung.length?'err':'warn'}"><b>${dung.length?'Không được áp dụng':'Quyết định cũ, vẫn áp dụng được'}:</b> ban hành ngày ${esc(fullDate(res.ngay))}, trước ${esc(qdText(cu.so,fullDate(cu.ngay)))} đã có trên dữ liệu.<br>${dung.length?`${dung.length} mục đang sửa đổi / bãi bỏ thủ tục có trong danh mục:<br>${dung.map(r=>'• '+esc(r.src.ten)).join('<br>')}<br>Nếu quyết định mới hơn đã thay đổi các thủ tục này, chọn “bỏ qua” ở từng mục.`:'Không mục nào sửa đổi hay bãi bỏ thủ tục đang có. Nếu có mục thêm mới, hãy chắc rằng quyết định sau chưa bãi bỏ thủ tục đó.'}<br>Nếu AI đọc sai ngày, chọn lại: <input type="date" value="${isoDate(res.ngay)}" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>`:''}
+    ${cu?`<div class="${dung.length?'err':'warn'}"><b>${dung.length?'Không được áp dụng':'Quyết định cũ, vẫn áp dụng được'}:</b> ban hành ngày ${esc(fullDate(res.ngay))}, trước ${esc(qdText(cu.so,fullDate(cu.ngay)))} đã có ở cùng nhóm lĩnh vực.<br>${dung.length?`${dung.length} mục đang sửa đổi / bãi bỏ thủ tục có trong danh mục:<br>${dung.map(r=>'• '+esc(r.src.ten)).join('<br>')}<br>Nếu quyết định mới hơn đã thay đổi các thủ tục này, chọn “bỏ qua” ở từng mục.`:'Không mục nào sửa đổi hay bãi bỏ thủ tục đang có. Nếu có mục thêm mới, hãy chắc rằng quyết định sau chưa bãi bỏ thủ tục đó.'}<br>Nếu AI đọc sai ngày, chọn lại: <input type="date" value="${isoDate(res.ngay)}" onchange="if(fromIso(this.value)){R.res.ngay=fromIso(this.value);render()}"></div>`:''}
     <div>AI đọc được: <b>${real('moi')}</b> mới, <b>${real('sua_doi')}</b> sửa đổi, <b>${real('bai_bo')}</b> bãi bỏ (quyết định ghi: ${t.moi??'?'} / ${t.sua_doi??'?'} / ${t.bai_bo??'?'}).</div>
     ${diff?'<div class="warn">Số lượng AI đọc được KHÁC số ghi ở Điều 1. Hãy đọc lại hoặc đối chiếu từng mục trước khi áp dụng.</div>':'<div class="ok">Số lượng khớp với Điều 1 của quyết định.</div>'}
     ${dup?'<div class="warn">Quyết định này đã được import trước đó. Áp dụng lần nữa sẽ ghi trùng lịch sử.</div>':''}</div>
@@ -1295,12 +1295,15 @@ function vImp(){
   }
   return h+vCho()+vDot()+vSnaps();
 }
-// Quyết định đã import có ngày ban hành muộn hơn ngày này (mới nhất); null = được áp dụng
-const qdMoiHon=ngay=>{const k=isoDate(ngay);return k&&S.qds.filter(q=>qdIso(q)>k).sort((a,b)=>qdIso(b).localeCompare(qdIso(a)))[0]||null};
+// Quyết định mới hơn ngày này ở cột “Số quyết định” của cùng Nhóm lĩnh vực (mới nhất); null = được áp dụng
+const qdMoiHon=(ngay,rows)=>{const k=isoDate(ngay);if(!k)return null;
+  const nhom=new Set(rows.filter(r=>r.val&&r.val!=='skip').map(r=>norm(r.val==='new'?r.nhom:(S.items.find(x=>x.id===r.val)||{}).nhom)));
+  return S.items.filter(x=>nhom.has(norm(x.nhom))).flatMap(x=>String(x.qd||'').split(/(?=Quyết định)|[;\n]/))
+    .map(t=>({so:(t.match(/\d+\/QĐ[^\s,;]*/)||[''])[0],ngay:t})).filter(q=>isoDate(q.ngay)>k).sort((a,b)=>isoDate(b.ngay).localeCompare(isoDate(a.ngay)))[0]||null};
 // Các mục của quyết định đang sửa đổi / bãi bỏ một thủ tục có sẵn
 const qdDung=rows=>rows.filter(r=>r.val&&r.val!=='skip'&&r.val!=='new');
 async function applyR(){
-  if(R&&qdMoiHon(R.res.ngay)){ // quyết định cũ bị sót: chỉ được áp dụng khi không đụng đến thủ tục đang có
+  if(R&&qdMoiHon(R.res.ngay,R.rows)){ // quyết định cũ bị sót: chỉ được áp dụng khi không đụng đến thủ tục đang có
     if(qdDung(R.rows).length)return alert('Quyết định này ban hành trước dữ liệu đã có và đang sửa đổi / bãi bỏ thủ tục trong danh mục nên không được áp dụng.');
     const them=R.rows.filter(r=>r.val==='new');
     if(!confirm(`Đây là quyết định ban hành trước dữ liệu đã có (bổ sung do bỏ sót).\nSẽ thêm ${them.length} thủ tục mới, không sửa hay bãi bỏ thủ tục nào.\n${them.slice(0,15).map(r=>'• '+r.src.ten).join('\n')}\n\nÁp dụng?`))return}
