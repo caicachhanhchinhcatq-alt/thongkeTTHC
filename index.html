@@ -77,6 +77,11 @@ tr.bb td.n{text-decoration:line-through;color:var(--mut)}
 .q h4{margin:0 0 4px;font-size:14px}
 .q .lab{font-size:12.5px;color:var(--mut);margin:6px 0 2px}
 .q select{width:100%}
+.pick summary{cursor:pointer;list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#eaf0fb;color:#0b2a20}
+.pick div{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:4px;background:#eaf0fb;color:#0b2a20}
+.pick div b{display:block;padding:8px 10px}
+.pick div button{display:block;width:100%;text-align:left;white-space:normal;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid #cfdcd6;border-radius:0;padding:8px 10px;cursor:pointer}
+.pick div button:hover,.pick div button.on{background:#9cc8fb}
 .warn{background:var(--warn);border:1px solid #e6c25a;border-radius:6px;padding:8px 12px;margin:8px 0}
 .err{background:#fde8e6;border:1px solid #e3a59d;border-radius:6px;padding:8px 12px;margin:8px 0}
 .ok{background:#e3f6ee;border:1px solid #9fd8c0;border-radius:6px;padding:8px 12px;margin:8px 0}
@@ -1248,6 +1253,11 @@ function optsFor(r){
   else if(pool.length)h+=`<optgroup label="${gl}">${pool.map(x=>o(x.id,`${verb}: ${x.ten}${mc(x)}`)).join('')}</optgroup>`;
   h+=o('skip','Không có trong danh mục của Công an tỉnh → bỏ qua');return h;
 }
+// Danh sách chọn tự vẽ: <select> của trình duyệt không xuống dòng được nên tên TTHC dài bị che
+function pickList(r){let cur='— chọn —';
+  const list=optsFor(r).replace(/<option value="([^"]*)" ([^>]*)>([\s\S]*?)<\/option>/g,(m,v,sel,t)=>{if(sel)cur=t;return `<button type="button" class="${sel?'on':''}" value="${v}" onclick="setVal(${r.i},this.value)">${t}</button>`})
+    .replace(/<optgroup label="([^"]*)">/g,'<b>$1</b>').replace(/<\/optgroup>/g,'');
+  return `<details class="pick"><summary>${cur} ▾</summary><div>${list}</div></details>`}
 function setVal(i,v){const r=R.rows[i];r.val=v;render();if(v&&v!=='skip'&&!r.noiSt&&!R.busy&&(r.act==='sua_doi'||(r.act==='moi'&&r.cap!=='trung_uong')))retryNoi(i)}
 function setAll(i){R.rows[i].showAll=!R.rows[i].showAll;render()}
 function lvNote(r){
@@ -1289,7 +1299,7 @@ function vImp(){
       const nd=!wantNd?'':r.noiSt==='run'?'<div class="mut">⏳ Đang đọc nội dung…</div>':r.noiSt==='ok'?noiSum(r):r.noiSt==='empty'?`<div class="warn">AI không tìm thấy nội dung TTHC này trong file. <button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại</button> (hoặc nhập tay sau khi áp dụng)</div>`:r.noiSt==='err'?`${errHtml(r.noiErr)}<button class="b sm alt" onclick="retryNoi(${r.i})">Đọc lại nội dung</button>`:'';
       return `<div class="q ${cls}"><h4><span class="tag ${r.act==='moi'?'moi':r.act==='sua_doi'?'sua':'bb'}">${ACT[r.act]}</span> ${esc(it.ten)}</h4><div class="mut">${esc(kemCQ(cauCap(it.co_quan,r.cap),r.nd&&r.nd.coQuan))}${it.ma_tthc?' • Mã TTHC: '+esc(it.ma_tthc):''}</div>
       ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}
-      ${r.cap==='trung_uong'||r.cap==='huyen'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}<select onchange="setVal(${r.i},this.value)">${optsFor(r)}</select>`}
+      ${r.cap==='trung_uong'||r.cap==='huyen'?'':`<div class="lab">${r.need?'Câu hỏi: bạn chọn phương án nào?':'Phương án áp dụng'}</div>${lvNote(r)}${pickList(r)}`}
       ${r.val==='new'?`<div class="lab">Nhóm lĩnh vực của TTHC mới</div><select onchange="setNhom(${r.i},this)">${nhomOpts(r.cap,r.nhom)}</select>`:''}${nd}</div>`}).join('');
     h+=`<div class="row"><button class="b" onclick="applyR()" ${needN||R.busy||dung.length||!fullDate(res.ngay)?'disabled':''}>Áp dụng</button><button class="b alt" onclick="R=null;render()">Hủy</button>${needN?'<span class="mut">Trả lời hết các mục màu vàng để áp dụng.</span>':''}${R.busy?'<span class="mut">Đang đọc nội dung, chờ xong mới áp dụng được.</span>':''}</div></div>`;
   }
