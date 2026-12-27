@@ -704,28 +704,82 @@ function histList(){
   });
   fresh.sort((a,b)=>a.at-b.at);return out.concat(fresh);
 }
-/* ===== Đề xuất đơn giản hóa: dò "Thành phần hồ sơ" tìm giấy tờ có thể tra cứu từ CSDL ===== */
+/* ===== Đề xuất đơn giản hóa: gợi ý theo từ khóa trong nội dung thủ tục, người dùng duyệt rồi xuất báo cáo ===== */
 const CSDL=[['CSDL quốc gia về dân cư / VNeID',/căn cước|chứng minh (nhân dân|thư)|CMND|CCCD|hộ khẩu|cư trú|tạm trú/i],
   ['CSDL hộ tịch',/khai sinh|kết hôn|khai tử|trích lục/i],['CSDL lý lịch tư pháp',/lý lịch tư pháp/i],
   ['CSDL đăng ký doanh nghiệp',/đăng ký (doanh nghiệp|kinh doanh|hộ kinh doanh)/i],['CSDL bảo hiểm',/bảo hiểm (xã hội|y tế)/i],
   ['CSDL đất đai',/quyền sử dụng đất/i],['CSDL phương tiện, giấy phép lái xe',/đăng ký xe|giấy phép lái xe/i],['CSDL văn bằng',/bằng tốt nghiệp|văn bằng/i]];
-let DG_PT=30;
-function dgScan(x){const lines=String((x.noiDung||{}).hoSo||'').split('\n').map(t=>t.trim()).filter(Boolean);
-  return CSDL.map(([ten,re])=>({ten,dong:lines.filter(t=>re.test(t))})).filter(h=>h.dong.length)}
-function dgHan(x,pt){const t=String((x.noiDung||{}).thoiHan||''),m=t.match(/(\d+)\s*(?:\([^)]*\)\s*)?ngày( làm việc)?/i);
-  if(!m)return null;const cu=+m[1],moi=Math.max(1,Math.floor(cu*(100-pt)/100));return{cu,moi:Math.min(cu,moi),dv:'ngày'+(m[2]||'')}}
+const DG_NHOM=[['csdl','Tận dụng cơ sở dữ liệu sẵn có','Khai thác dữ liệu thay cho yêu cầu nộp, xuất trình giấy tờ'],
+  ['hs','Cắt giảm thành phần hồ sơ','Rà soát, bỏ yêu cầu bản sao, chứng thực, ảnh không cần thiết'],
+  ['online','Thực hiện trên môi trường điện tử','Bổ sung hình thức nộp hồ sơ trực tuyến'],
+  ['buoc','Cắt giảm khâu trung gian','Rà soát, gộp các bước chuyển hồ sơ, xác minh, thẩm định, trình duyệt']];
+const DG=()=>{const d=S.cfg.dg=S.cfg.dg||{};d.pt=d.pt??30;d.gia=d.gia||0;d.gio=d.gio??1;d.sao=d.sao||0;d.dilai=d.dilai||0;d.hs=d.hs||{};d.bo=d.bo||{};return d};
+function dgSet(k,v){DG()[k]=Math.max(0,+v||0);if(k==='pt')DG().pt=Math.min(90,DG().pt);save();render()}
+function dgSetHS(id,v){DG().hs[id]=Math.max(0,+v||0);save();render()}
+function dgBo(id,chon){if(chon)delete DG().bo[id];else DG().bo[id]=1;save();render()}
+const dgSo=n=>Math.round(n).toLocaleString('vi-VN');
+function dgScan(x){const nd=x.noiDung||{},dong=k=>String(nd[k]||'').split('\n').map(t=>t.trim()).filter(Boolean);
+  const hoSo=dong('hoSo'),csdl=CSDL.map(([ten,re])=>({ten,dong:hoSo.filter(t=>re.test(t))})).filter(h=>h.dong.length);
+  const daDung=new Set(csdl.flatMap(c=>c.dong)),r={};
+  if(csdl.length)r.csdl=csdl.flatMap(c=>c.dong.map(t=>`${c.ten}: ${t}`));
+  const hs=hoSo.filter(t=>!daDung.has(t)&&/bản sao|công chứng|chứng thực|\bảnh\b|(^|\s)ảnh(\s|$|[.,;])/i.test(t));if(hs.length)r.hs=hs;
+  const ct=String(nd.cachThuc||'').trim();if(ct&&!/trực tuyến|dịch vụ công|điện tử|VNeID/i.test(ct))r.online=['Cách thức thực hiện chưa nêu hình thức trực tuyến'];
+  const b=dong('trinhTu').filter(t=>/chuyển hồ sơ|xác minh|thẩm định|phê duyệt/i.test(t));if(b.length)r.buoc=b;
+  r.giayTo=daDung.size+hs.length;return r}
+function dgHan(x,pt){const m=String((x.noiDung||{}).thoiHan||'').match(/(\d+)\s*(?:\([^)]*\)\s*)?ngày( làm việc)?/i);
+  if(!m)return null;const cu=+m[1];return{cu,moi:Math.min(cu,Math.max(1,Math.floor(cu*(100-pt)/100))),dv:'ngày'+(m[2]||'')}}
+function dgData(){
+  const d=DG(),all=S.items.filter(x=>x.status!=='bb'&&!x.ngoai),co=all.filter(x=>!ndEmpty(x.noiDung));
+  const ds=co.map(x=>{const r=dgScan(x),h=dgHan(x,d.pt),n=d.hs[x.id]||0;
+    const mot=r.giayTo*(d.gio*d.gia+d.sao)+(r.online?d.dilai:0);
+    return{x,r,h,n,tien:n&&mot?n*mot:null}}).filter(p=>DG_NHOM.some(g=>p.r[g[0]]));
+  const chon=ds.filter(p=>!d.bo[p.x.id]),coHan=chon.filter(p=>p.h),coTien=chon.filter(p=>p.tien!=null);
+  const tong=(a,f)=>a.reduce((s,p)=>s+f(p),0),cu=tong(coHan,p=>p.h.cu),cat=tong(coHan,p=>p.h.cu-p.h.moi);
+  return{d,all,co,ds,chon,coHan,coTien,cu,cat,ptTT:all.length?(chon.length*100/all.length).toFixed(1):'0',ptTG:cu?(cat*100/cu).toFixed(1):'0',tien:tong(coTien,p=>p.tien)}}
+const dgHanTxt=h=>!h?'Rà soát thủ công':h.moi<h.cu?`${h.cu} → ${h.moi} ${h.dv}`:`Giữ ${h.cu} ${h.dv}`;
 function vDg(){
-  const all=S.items.filter(x=>x.status!=='bb'&&!x.ngoai),co=all.filter(x=>!ndEmpty(x.noiDung));
-  const ds=co.map(x=>({x,hit:dgScan(x)})).filter(d=>d.hit.length);
-  const cards=ds.map(({x,hit})=>{const h=dgHan(x,DG_PT);
-    return `<div class="box"><h3>${esc(x.ten)}</h3><div class="mut">${x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(x.nhom)}</div>
-    ${hit.map(c=>`<div style="margin-top:8px"><b>${c.ten}</b>${c.dong.map(t=>`<div class="hist">• ${esc(t)}</div>`).join('')}</div>`).join('')}
-    <div style="margin-top:8px"><b>Đề xuất:</b> khai thác dữ liệu thay cho việc yêu cầu nộp/xuất trình giấy tờ trên; ${h&&h.moi<h.cu?`rút thời hạn giải quyết từ ${h.cu} còn <b>${h.moi} ${h.dv}</b>.`:'rà soát thủ công thời hạn giải quyết.'}</div>
-    <div class="mut" style="white-space:pre-wrap">Thời hạn hiện hành: ${esc((x.noiDung||{}).thoiHan||'(trống)')}</div>
-    <button class="b sm alt" onclick="edit('${x.id}','xem')">Xem nội dung</button></div>`}).join('');
-  return `<div class="box"><div>Có <b>${ds.length}</b> thủ tục có giấy tờ có thể tra cứu từ cơ sở dữ liệu, trên ${co.length} thủ tục đã có nội dung (${all.length-co.length} thủ tục chưa có nội dung nên chưa rà được).</div>
-  <label>Tỷ lệ cắt giảm thời gian đề xuất (%)</label><input type="number" min="0" max="90" value="${DG_PT}" style="width:100px" onchange="DG_PT=Math.min(90,Math.max(0,+this.value||0));render()">
-  <div class="mut">Gợi ý tự động theo từ khóa trong “Thành phần, số lượng hồ sơ”. Cần đối chiếu căn cứ pháp lý và khả năng kết nối dữ liệu trước khi đề xuất chính thức.</div></div>${cards}`}
+  const k=dgData(),d=k.d,o=(key,t,step)=>`<div><label>${t}</label><input type="number" min="0" step="${step||1}" value="${d[key]}" onchange="dgSet('${key}',this.value)" style="width:100%"></div>`;
+  const card=p=>{const x=p.x;return `<div class="box"><label><input type="checkbox" ${d.bo[x.id]?'':'checked'} onchange="dgBo('${x.id}',this.checked)"> Đưa vào báo cáo</label><h3>${esc(x.ten)}</h3><div class="mut">${x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(x.nhom)}</div>
+    ${DG_NHOM.filter(g=>p.r[g[0]]).map(g=>`<div style="margin-top:8px"><b>${g[1]}</b><div class="mut">${g[2]}</div>${p.r[g[0]].map(t=>`<div class="hist">• ${esc(t)}</div>`).join('')}</div>`).join('')}
+    <div style="margin-top:8px">Thời hạn: <b>${dgHanTxt(p.h)}</b> • Chi phí tiết kiệm/năm: <b>${p.tien==null?'chưa đủ số liệu':dgSo(p.tien)+' đ'}</b></div>
+    <label>Số hồ sơ/năm</label><input type="number" min="0" value="${p.n||''}" onchange="dgSetHS('${x.id}',this.value)" style="width:120px"> <button class="b sm alt" onclick="edit('${x.id}','xem')">Xem nội dung</button></div>`};
+  return `<div class="box"><div>Đề xuất <b>${k.chon.length}/${k.all.length}</b> thủ tục (<b>${k.ptTT}%</b>) • Cắt giảm <b>${k.cat}</b> ngày (<b>${k.ptTG}%</b>) • Tiết kiệm <b>${dgSo(k.tien)} đ/năm</b> (tính được ${k.coTien.length}/${k.chon.length} thủ tục)</div>
+  <div class="mut">${k.all.length-k.co.length} thủ tục chưa có nội dung nên chưa rà được.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0">${o('pt','Cắt giảm thời gian (%)')}${o('gia','Đơn giá giờ công (đ/giờ)',1000)}${o('gio','Số giờ tiết kiệm / 1 giấy tờ',0.5)}${o('sao','Phí sao, chứng thực / giấy tờ (đ)',1000)}${o('dilai','Chi phí đi lại / hồ sơ (đ)',1000)}</div>
+  <button class="b" onclick="expDG()">Xuất báo cáo gửi V03 (Word)</button>
+  <div class="mut">Gợi ý tự động theo từ khóa. Cần kiểm tra từng thủ tục, bỏ chọn mục không phù hợp và đối chiếu căn cứ pháp lý trước khi gửi.</div></div>
+  ${DG_NHOM.map(g=>{const a=k.ds.filter(p=>DG_NHOM.find(q=>p.r[q[0]])===g);return `<div class="box"><b>${g[1]}</b>: ${k.chon.filter(p=>p.r[g[0]]).length} thủ tục được chọn</div>${a.map(card).join('')}`}).join('')}`}
+async function expDG(){
+  const k=dgData();if(!k.chon.length)return toast('Chưa chọn thủ tục nào để đề xuất','err');
+  if(!await needLib('docx'))return;
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,Table,TableRow,TableCell,WidthType,BorderStyle}=docx;
+  const C=AlignmentType.CENTER,J=AlignmentType.JUSTIFIED,tinh=tinhName();
+  const P=(t,o={})=>new Paragraph({alignment:o.a||J,indent:o.ind?{firstLine:720}:undefined,spacing:{after:o.after??100},keepNext:o.kn,children:[new TextRun({text:String(t),font:fnt,size:o.s||28,bold:!!o.b,italics:!!o.i})]});
+  const nb={style:BorderStyle.NONE,size:0,color:'FFFFFF'},NB={top:nb,bottom:nb,left:nb,right:nb};
+  const two=(a,b)=>new Table({width:{size:9300,type:WidthType.DXA},columnWidths:[3900,5400],borders:{...NB,insideHorizontal:nb,insideVertical:nb},rows:[new TableRow({children:[[a,3900],[b,5400]].map(([ch,w])=>new TableCell({width:{size:w,type:WidthType.DXA},borders:NB,children:ch}))})]});
+  const W=[600,3300,2800,1200,1400];
+  const bang=rows=>new Table({width:{size:9300,type:WidthType.DXA},columnWidths:W,rows:[['STT','Thủ tục hành chính','Nội dung đề xuất','Thời hạn','Tiết kiệm/năm (đ)'],...rows].map((v,i)=>new TableRow({tableHeader:!i,children:v.map((t,j)=>new TableCell({width:{size:W[j],type:WidthType.DXA},margins:{left:80,right:80},children:String(t).split('\n').map(s=>P(s,{s:24,b:!i,a:!i||!j?C:undefined,after:0}))}))}))});
+  const tien=k.coTien.length?`${dgSo(k.tien)} đồng/năm (tính trên ${k.coTien.length}/${k.chon.length} thủ tục có đủ số liệu)`:'…… đồng/năm (chưa đủ số liệu để tính)';
+  const body=[two([P('BỘ CÔNG AN',{a:C,s:24,after:0}),P('CÔNG AN TỈNH '+tinh.toUpperCase(),{a:C,s:24,b:1,after:0}),P('Số:          /BC-CAT-TM',{a:C,s:26})],
+      [P('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{a:C,s:24,b:1,after:0}),P('Độc lập – Tự do – Hạnh phúc',{a:C,s:26,b:1,after:0}),P(tinh+', ngày      tháng      năm '+new Date().getFullYear(),{a:C,s:26,i:1})]),
+    P('BÁO CÁO',{a:C,b:1,after:0}),P('Đề xuất phương án đơn giản hóa thủ tục hành chính',{a:C,b:1}),
+    P('Kính gửi: Cục Pháp chế và cải cách hành chính, tư pháp (V03) – Bộ Công an.',{a:C}),
+    P(`Công an tỉnh ${tinh} đã rà soát thủ tục hành chính thuộc thẩm quyền giải quyết và báo cáo phương án đơn giản hóa như sau:`,{ind:1}),
+    P('I. KẾT QUẢ RÀ SOÁT',{b:1,kn:1}),
+    P(`Tổng số thủ tục hành chính hiện hành: ${k.all.length}; đã rà soát: ${k.co.length}. Đề xuất đơn giản hóa ${k.chon.length} thủ tục, đạt ${k.ptTT}% tổng số thủ tục hiện hành.`,{ind:1}),
+    P(`Thời gian giải quyết đề xuất cắt giảm: ${k.cat}/${k.cu} ngày, đạt ${k.ptTG}% (tính trên ${k.coHan.length} thủ tục xác định được thời hạn).`,{ind:1}),
+    P(`Chi phí tuân thủ dự kiến tiết kiệm: ${tien}.`,{ind:1}),
+    P('II. PHƯƠNG ÁN ĐƠN GIẢN HÓA THEO NHÓM',{b:1,kn:1})];
+  let n=0;DG_NHOM.forEach(g=>{const a=k.chon.filter(p=>p.r[g[0]]);if(!a.length)return;
+    body.push(P(`${++n}. ${g[1]} (${a.length} thủ tục)`,{b:1,kn:1}),P(g[2]+'.',{ind:1}),
+      bang(a.map((p,i)=>[i+1,p.x.ten+(p.x.cap==='tinh'?' (cấp tỉnh)':' (cấp xã)'),p.r[g[0]].join('\n'),dgHanTxt(p.h),p.tien==null?'':dgSo(p.tien)])),P(''))});
+  body.push(P('Ghi chú: một thủ tục có thể thuộc nhiều nhóm; số liệu tổng hợp tại mục I chỉ tính một lần cho mỗi thủ tục.',{i:1,ind:1}),
+    P(`Cách tính chi phí: số hồ sơ/năm × [số giấy tờ cắt giảm × (${k.d.gio} giờ × ${dgSo(k.d.gia)} đ + ${dgSo(k.d.sao)} đ) + chi phí đi lại ${dgSo(k.d.dilai)} đ đối với thủ tục bổ sung nộp trực tuyến].`,{i:1,ind:1}),
+    P('III. KIẾN NGHỊ',{b:1,kn:1}),P(`Công an tỉnh ${tinh} đề nghị V03 xem xét, tổng hợp, báo cáo Lãnh đạo Bộ sửa đổi, bổ sung các quy định liên quan; tăng cường kết nối, chia sẻ dữ liệu phục vụ giải quyết thủ tục hành chính./.`,{ind:1}),
+    two([P('Nơi nhận:',{b:1,i:1,s:24,after:0}),P('- Như trên;',{s:22,after:0}),P('- Lưu: VT, TM.',{s:22,after:0})],[P(S.cfg.chucDanh||'GIÁM ĐỐC',{a:C,b:1,after:1300}),P(S.cfg.nguoiKy||'',{a:C,b:1})]));
+  const doc=new Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1701,right:850}}},children:body}]});
+  download(await Packer.toBlob(doc),'Bao_cao_don_gian_hoa_TTHC_gui_V03.docx');toast('Đã xuất báo cáo (Word)');
+}
 
 function vLs(){
   const L=histList(),cnt=a=>`<b>${a.t}</b> <span class="mut">(tỉnh ${a.tinh} • xã ${a.xa})</span>`,tg={moi:['moi','Mới'],sua:['sua','Sửa đổi'],bb:['bb','Bãi bỏ']};
