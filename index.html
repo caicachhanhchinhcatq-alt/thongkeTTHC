@@ -601,6 +601,7 @@ const TABS=[['tong','Tổng quan','Tổng quan','<rect x="3" y="3" width="7" hei
 ['dm','Danh mục','Danh mục','<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>'],
 ['imp','Import quyết định','Import','<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/>'],
 ['ls','Lịch sử','Lịch sử','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+['dg','Đơn giản hóa','Đơn giản','<path d="M13 2 4 14h7l-1 8 10-13h-7z"/>'],
 ['xuat','Xuất văn bản','Xuất VB','<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/>'],
 ['cd','Cài đặt','Cài đặt','<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']];
 function render(){
@@ -611,7 +612,7 @@ function render(){
   $('#nav').innerHTML=TABS.map(([k,v,sh,ic])=>`<button class="${k===TAB?'on':''}" onclick="TAB='${k}';render()"><svg viewBox="0 0 24 24">${ic}</svg><span class="l">${v}</span><span class="s">${sh}</span></button>`).join('');
   $('#sub').textContent='';
   $('#usr').innerHTML=USER?`<span class="av">${esc((USER.email||'?')[0].toUpperCase())}</span><span class="un">${esc((USER.email||'').replace('@tthc.local',''))}</span><button onclick="auth.signOut()">Đăng xuất</button>`:'';
-  $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,ls:vLs,xuat:vXuat,cd:vCd})[TAB]();
+  $('#app').innerHTML=phHtml()+({tong:vTong,dm:vDm,imp:vImp,ls:vLs,dg:vDg,xuat:vXuat,cd:vCd})[TAB]();
   document.querySelectorAll('body>.zoomwrap').forEach(e=>e.remove());
   const zw=document.querySelector('#app .zoomwrap');if(zw)document.body.appendChild(zw); // đưa ra ngoài để phủ cả thanh bên và tiêu đề
   hydrate();
@@ -636,7 +637,7 @@ function setTheme(k){try{localStorage.setItem('theme',k);if(!LIGHT.includes(k))l
 function toggleMode(){let d='mint';try{d=localStorage.getItem('theme_dark')||'mint'}catch(e){}setTheme(LIGHT.includes(curTheme())?d:'light')}
 let DEFERRED=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFERRED=e});
 async function installApp(){if(DEFERRED){DEFERRED.prompt();try{const r=await DEFERRED.userChoice;if(r.outcome==='accepted')toast('Đã cài ứng dụng')}catch(e){}DEFERRED=null}else if(TAB!=='cd'){TAB='cd';render();setTimeout(()=>{const e=$('#inst');e&&e.scrollIntoView({behavior:'smooth'})},60)}else toast('Làm theo hướng dẫn bên dưới để cài ứng dụng')}
-const PH={tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành, nội dung – mã QR và các quyết định của Bộ đã import'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],ls:['Lịch sử','Các lần import: nội dung thay đổi và số lượng TTHC trước, sau'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
+const PH={dg:['Đề xuất đơn giản hóa','Rà thành phần hồ sơ để đề xuất khai thác dữ liệu và cắt giảm thời gian'],tong:['Tổng quan hệ thống','Số lượng thủ tục hiện hành, nội dung – mã QR và các quyết định của Bộ đã import'],dm:['Danh mục thủ tục','Tra cứu, thêm và sửa thủ tục hành chính'],imp:['Import quyết định','Nạp quyết định công bố của Bộ để cập nhật danh mục'],ls:['Lịch sử','Các lần import: nội dung thay đổi và số lượng TTHC trước, sau'],xuat:['Xuất văn bản','Xuất quyết định công khai và danh mục để trình ký'],cd:['Cài đặt','Giao diện, khóa AI, mã QR, tài khoản và cài ứng dụng']};
 const phHtml=()=>{const [t,d]=PH[TAB]||['',''];return `<div class="ph"><div><h2>${t}</h2><p>${d}</p></div><div class="ib"><button title="Đổi sáng / tối" onclick="toggleMode()"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button title="Cài ứng dụng ra màn hình" onclick="installApp()"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 8v6m0 0-3-3m3 3 3-3"/></svg></button></div></div>`};
 (function(){try{const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#2de6c8" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 6h25l11 11v41H14z"/><path d="M39 6v11h11"/><path d="M22 28h18M22 37h12"/><circle cx="44" cy="46" r="11" fill="#04241d"/><path d="m38.5 46 4 4 7-8"/></svg>';const img=new Image();img.onload=()=>{const mk=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#04241d';x.fillRect(0,0,n,n);x.drawImage(img,n*.14,n*.14,n*.72,n*.72);return c.toDataURL('image/png')};const i1=mk(192),i2=mk(512);const base=location.href.split('#')[0];const man={name:'Phần mềm Quản lý thủ tục hành chính',short_name:'QL TTHC',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#04241d',theme_color:'#04241d',icons:[{src:i1,sizes:'192x192',type:'image/png'},{src:i2,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href=i1;document.head.appendChild(a)};img.src='data:image/svg+xml,'+encodeURIComponent(svg);if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})();
 async function doLogin(){
@@ -703,6 +704,29 @@ function histList(){
   });
   fresh.sort((a,b)=>a.at-b.at);return out.concat(fresh);
 }
+/* ===== Đề xuất đơn giản hóa: dò "Thành phần hồ sơ" tìm giấy tờ có thể tra cứu từ CSDL ===== */
+const CSDL=[['CSDL quốc gia về dân cư / VNeID',/căn cước|chứng minh (nhân dân|thư)|CMND|CCCD|hộ khẩu|cư trú|tạm trú/i],
+  ['CSDL hộ tịch',/khai sinh|kết hôn|khai tử|trích lục/i],['CSDL lý lịch tư pháp',/lý lịch tư pháp/i],
+  ['CSDL đăng ký doanh nghiệp',/đăng ký (doanh nghiệp|kinh doanh|hộ kinh doanh)/i],['CSDL bảo hiểm',/bảo hiểm (xã hội|y tế)/i],
+  ['CSDL đất đai',/quyền sử dụng đất/i],['CSDL phương tiện, giấy phép lái xe',/đăng ký xe|giấy phép lái xe/i],['CSDL văn bằng',/bằng tốt nghiệp|văn bằng/i]];
+let DG_PT=30;
+function dgScan(x){const lines=String((x.noiDung||{}).hoSo||'').split('\n').map(t=>t.trim()).filter(Boolean);
+  return CSDL.map(([ten,re])=>({ten,dong:lines.filter(t=>re.test(t))})).filter(h=>h.dong.length)}
+function dgHan(x,pt){const t=String((x.noiDung||{}).thoiHan||''),m=t.match(/(\d+)\s*(?:\([^)]*\)\s*)?ngày( làm việc)?/i);
+  if(!m)return null;const cu=+m[1],moi=Math.max(1,Math.floor(cu*(100-pt)/100));return{cu,moi:Math.min(cu,moi),dv:'ngày'+(m[2]||'')}}
+function vDg(){
+  const all=S.items.filter(x=>x.status!=='bb'&&!x.ngoai),co=all.filter(x=>!ndEmpty(x.noiDung));
+  const ds=co.map(x=>({x,hit:dgScan(x)})).filter(d=>d.hit.length);
+  const cards=ds.map(({x,hit})=>{const h=dgHan(x,DG_PT);
+    return `<div class="box"><h3>${esc(x.ten)}</h3><div class="mut">${x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(x.nhom)}</div>
+    ${hit.map(c=>`<div style="margin-top:8px"><b>${c.ten}</b>${c.dong.map(t=>`<div class="hist">• ${esc(t)}</div>`).join('')}</div>`).join('')}
+    <div style="margin-top:8px"><b>Đề xuất:</b> khai thác dữ liệu thay cho việc yêu cầu nộp/xuất trình giấy tờ trên; ${h&&h.moi<h.cu?`rút thời hạn giải quyết từ ${h.cu} còn <b>${h.moi} ${h.dv}</b>.`:'rà soát thủ công thời hạn giải quyết.'}</div>
+    <div class="mut" style="white-space:pre-wrap">Thời hạn hiện hành: ${esc((x.noiDung||{}).thoiHan||'(trống)')}</div>
+    <button class="b sm alt" onclick="edit('${x.id}','xem')">Xem nội dung</button></div>`}).join('');
+  return `<div class="box"><div>Có <b>${ds.length}</b> thủ tục có giấy tờ có thể tra cứu từ cơ sở dữ liệu, trên ${co.length} thủ tục đã có nội dung (${all.length-co.length} thủ tục chưa có nội dung nên chưa rà được).</div>
+  <label>Tỷ lệ cắt giảm thời gian đề xuất (%)</label><input type="number" min="0" max="90" value="${DG_PT}" style="width:100px" onchange="DG_PT=Math.min(90,Math.max(0,+this.value||0));render()">
+  <div class="mut">Gợi ý tự động theo từ khóa trong “Thành phần, số lượng hồ sơ”. Cần đối chiếu căn cứ pháp lý và khả năng kết nối dữ liệu trước khi đề xuất chính thức.</div></div>${cards}`}
+
 function vLs(){
   const L=histList(),cnt=a=>`<b>${a.t}</b> <span class="mut">(tỉnh ${a.tinh} • xã ${a.xa})</span>`,tg={moi:['moi','Mới'],sua:['sua','Sửa đổi'],bb:['bb','Bãi bỏ']};
   let n=0;
