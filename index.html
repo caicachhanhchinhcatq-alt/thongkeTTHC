@@ -705,10 +705,14 @@ function histList(){
   fresh.sort((a,b)=>a.at-b.at);return out.concat(fresh);
 }
 /* ===== Đề xuất đơn giản hóa: gợi ý theo từ khóa trong nội dung thủ tục, người dùng duyệt rồi xuất báo cáo ===== */
-const CSDL=[['CSDL quốc gia về dân cư / VNeID',/căn cước|chứng minh (nhân dân|thư)|CMND|CCCD|hộ khẩu|cư trú|tạm trú/i],
-  ['CSDL hộ tịch',/khai sinh|kết hôn|khai tử|trích lục/i],['CSDL lý lịch tư pháp',/lý lịch tư pháp/i],
-  ['CSDL đăng ký doanh nghiệp',/đăng ký (doanh nghiệp|kinh doanh|hộ kinh doanh)/i],['CSDL bảo hiểm',/bảo hiểm (xã hội|y tế)/i],
-  ['CSDL đất đai',/quyền sử dụng đất/i],['CSDL phương tiện, giấy phép lái xe',/đăng ký xe|giấy phép lái xe/i],['CSDL văn bằng',/bằng tốt nghiệp|văn bằng/i]];
+// Tên theo Danh mục CSDL quốc gia (Quyết định 11/2026/QĐ-TTg); loại ngoài danh mục ghi là CSDL chuyên ngành
+const CSDL=[['CSDL quốc gia về dân cư',/căn cước|chứng minh (nhân dân|thư)|CMND|CCCD|hộ khẩu|cư trú|tạm trú/i],
+  ['CSDL quốc gia về xuất nhập cảnh',/hộ chiếu|thị thực/i],['CSDL quốc gia về xử lý vi phạm hành chính',/quyết định xử phạt/i],
+  ['CSDL quốc gia về đăng ký doanh nghiệp',/đăng ký doanh nghiệp/i],['CSDL quốc gia về bảo hiểm',/bảo hiểm (xã hội|y tế|thất nghiệp)/i],
+  ['CSDL quốc gia về đất đai',/quyền sử dụng đất/i],['CSDL quốc gia về y tế',/khám sức khỏe|giấy chứng sinh|bệnh án|giấy ra viện/i],
+  ['CSDL quốc gia về giáo dục và đào tạo',/bằng tốt nghiệp|văn bằng|học bạ/i],['CSDL quốc gia về hoạt động xây dựng',/giấy phép xây dựng/i],
+  ['CSDL chuyên ngành hộ tịch',/khai sinh|kết hôn|khai tử|trích lục/i],['CSDL chuyên ngành lý lịch tư pháp',/lý lịch tư pháp/i],
+  ['CSDL chuyên ngành phương tiện, giấy phép lái xe',/đăng ký xe|giấy phép lái xe/i]];
 const DG_NHOM=[['csdl','Tận dụng cơ sở dữ liệu sẵn có','Khai thác dữ liệu thay cho yêu cầu nộp, xuất trình giấy tờ'],
   ['hs','Cắt giảm thành phần hồ sơ','Rà soát, bỏ yêu cầu bản sao, chứng thực, ảnh không cần thiết'],
   ['online','Thực hiện trên môi trường điện tử','Bổ sung hình thức nộp hồ sơ trực tuyến'],
@@ -721,7 +725,7 @@ function dgVB(id,v){const m=DG().vb;if(v.trim())m[id]=v.trim();else delete m[id]
 // Văn bản quy định thủ tục: lấy Luật, Nghị định, Thông tư ở “Căn cứ pháp lý”, bỏ văn bản về phí
 const gon=t=>String(t).replace(/^[\s\-+•*]+/,'').replace(/[\s;.,]+$/,'');
 const dgVanBan=x=>String((x.noiDung||{}).canCu||'').split(/[\n;]/).map(gon).filter(t=>/^(Bộ luật|Luật|Pháp lệnh|Nghị định|Thông tư)/i.test(t)&&!/phí|lệ phí/i.test(t)).join('\n');
-const DG=()=>{const d=S.cfg.dg=S.cfg.dg||{};d.pt=d.pt??30;d.gia=d.gia||0;d.gio=d.gio??1;d.sao=d.sao||0;d.dilai=d.dilai||0;d.hs=d.hs||{};d.hsc=d.hsc||0;d.kieu=d.kieu||'pt';d.ngay=d.ngay??1;d.moi=d.moi||{};d.tienR=d.tienR||{};d.vung=DM[d.vung]?d.vung:'miennui';d.tn=d.tn||0;d.vb=d.vb||{};d.cc=d.cc??CAN_CU;if(!d.cc.includes('22/2026'))d.cc='Thực hiện Thông tư số 22/2026/TT-BTP của Bộ trưởng Bộ Tư pháp\n'+d.cc;d.muc=d.muc||{nhieu:1000,tb:500,it:100};d.mucC=d.mucC||'it';d.hsm=d.hsm||{};d.ptR=d.ptR||{};d.pa=d.pa||{};d.boD=d.boD||{};d.co=d.co||{};d.lv=d.lv||{};d.t2=d.t2??'Dữ liệu thủ tục hành chính theo các quyết định công bố của Bộ Công an; số hồ sơ phát sinh ước lượng theo mức.';d.bo=d.bo||{};return d};
+const DG=()=>{const d=S.cfg.dg=S.cfg.dg||{};d.pt=d.pt??30;d.gia=d.gia||0;d.gio=d.gio??1;d.sao=d.sao||0;d.dilai=d.dilai||0;d.hs=d.hs||{};d.hsc=d.hsc||0;d.kieu=d.kieu||'pt';d.ngay=d.ngay??1;d.moi=d.moi||{};d.tienR=d.tienR||{};d.vung=DM[d.vung]?d.vung:'miennui';d.tn=d.tn||0;d.vb=d.vb||{};d.cc=d.cc??CAN_CU;if(!d.cc.includes('22/2026'))d.cc='Thực hiện Thông tư số 22/2026/TT-BTP của Bộ trưởng Bộ Tư pháp\n'+d.cc;d.muc=d.muc||{nhieu:1000,tb:500,it:100};d.mucC=d.mucC||'it';d.hsm=d.hsm||{};d.ptR=d.ptR||{};d.pa=d.pa||{};d.boD=d.boD||{};if(!d.cc.includes('11/2026/QĐ-TTg'))d.cc+='\nCăn cứ Quyết định số 11/2026/QĐ-TTg ngày 28/3/2026 của Thủ tướng Chính phủ ban hành Danh mục cơ sở dữ liệu quốc gia';d.co=d.co||{};d.lv=d.lv||{};d.t2=d.t2??'Dữ liệu thủ tục hành chính theo các quyết định công bố của Bộ Công an; số hồ sơ phát sinh ước lượng theo mức.';d.bo=d.bo||{};return d};
 function dgSet(k,v){DG()[k]=Math.max(0,+v||0);if(k==='pt')DG().pt=Math.min(90,DG().pt);save();render()}
 // Ô riêng để trống = dùng thông số chung
 function dgRieng(k,id,v){const m=DG()[k];if(String(v).trim()==='')delete m[id];else m[id]=Math.max(0,+v||0);save();render()}
