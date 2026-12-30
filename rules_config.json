@@ -1,0 +1,368 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Bộ Rule phát hiện và đề xuất đơn giản hóa thủ tục hành chính",
+  "rules": [
+    {
+      "rule_id": "R01",
+      "category": "SHARED_DATA",
+      "name": "Bãi bỏ giấy tờ đã có trong Cơ sở dữ liệu dùng chung",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "ITEM_LEVEL",
+        "target_field": "input_documents[].name",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(căn cước|cccd|cmnd|chứng minh nhân dân|định danh cá nhân|sổ hộ khẩu|sổ tạm trú|xác nhận cư trú|ct07|ct08|giấy khai sinh|trích lục khai sinh|đăng ký kết hôn|xác nhận tình trạng hôn nhân|giấy chứng tử|đăng ký doanh nghiệp|đkkd|giấy phép kinh doanh|mã số thuế|thẻ bảo hiểm y tế|bhyt|sổ bảo hiểm xã hội|bhxh|lý lịch tư pháp|giấy chứng nhận quyền sử dụng đất|sổ đỏ|sổ hồng|hộ khẩu|cư trú|tạm trú|chứng minh thư|hộ chiếu|thị thực|quyết định xử phạt|đăng ký doanh nghiệp|bảo hiểm (xã hội|y tế|thất nghiệp)|quyền sử dụng đất|khám sức khỏe|giấy chứng sinh|bệnh án|giấy ra viện|bằng tốt nghiệp|văn bằng|học bạ|giấy phép xây dựng|khai sinh|kết hôn|khai tử|trích lục|đăng ký xe|giấy phép lái xe)",
+        "additional_conditions": [
+          {
+            "field": "input_documents[].source_type",
+            "operator": "NOT_EQUALS",
+            "value": "SYSTEM_QUERY"
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "REMOVE_PAPER_USE_API",
+        "title": "Bãi bỏ thành phần hồ sơ giấy, khai thác từ CSDL Quốc gia/Chuyên ngành",
+        "description_template": "Giấy tờ '{matched_item}' thuộc nhóm dữ liệu đã được số hóa và quản lý tập trung.",
+        "proposed_solution": "Xóa bỏ yêu cầu nộp giấy tờ này; cấu hình hệ thống tự động truy vấn và đối chiếu dữ liệu qua Trục liên thông văn bản/CSDL Quốc gia.",
+        "estimated_impact": {
+          "document_reduction_count": 1,
+          "time_reduction_percent": 15,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R02",
+      "category": "FORM_OPTIMIZATION",
+      "name": "Hợp nhất biểu mẫu và tự động điền thông tin trùng lặp",
+      "severity": "HIGH",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "target_field": "forms",
+        "operator": "FIELD_OVERLAP_RATIO",
+        "threshold": 0.3,
+        "identity_keywords_pattern": "(?i)(họ và tên|họ tên|ngày sinh|giới tính|dân tộc|quốc tịch|số cccd|số định danh|nơi thường trú|địa chỉ|điện thoại|email|tên doanh nghiệp|mã số thuế|người đại diện)"
+      },
+      "recommendation": {
+        "action_code": "MERGE_AND_AUTOFILL_FORMS",
+        "title": "Hợp nhất tờ khai điện tử và kích hoạt Auto-fill",
+        "description_template": "Phát hiện tỷ lệ trùng lặp trường thông tin giữa các biểu mẫu đạt {metric_value}% (vượt ngưỡng 30%) hoặc lặp lại thông tin định danh cơ bản.",
+        "proposed_solution": "Hợp nhất các tờ khai thành 01 biểu mẫu điện tử động (e-Form) duy nhất; tự động điền (Auto-fill) thông tin công dân/doanh nghiệp từ tài khoản định danh.",
+        "estimated_impact": {
+          "document_reduction_count": 1,
+          "time_reduction_percent": 10,
+          "cost_saving_level": "MEDIUM"
+        }
+      }
+    },
+    {
+      "rule_id": "R03",
+      "category": "INTERCONNECTION",
+      "name": "Liên thông thủ tục hành chính kế thừa kết quả",
+      "severity": "HIGH",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "CROSS_PROCEDURE",
+        "source_field": "input_documents[].name",
+        "target_reference": "OTHER_PROCEDURES.outputs[].name",
+        "operator": "SEMANTIC_SIMILARITY",
+        "threshold": 0.85,
+        "prefix_hint_pattern": "(?i)(giấy xác nhận|văn bản chấp thuận|giấy phép|giấy chứng nhận|quyết định phê duyệt|biên bản nghiệm thu|văn bản thẩm định|thông báo kết quả)"
+      },
+      "recommendation": {
+        "action_code": "INTERCONNECT_PROCEDURES",
+        "title": "Thiết lập quy trình liên thông điện tử giữa các TTHC",
+        "description_template": "Thành phần hồ sơ '{matched_item}' là kết quả đầu ra của thủ tục '{related_procedure_name}'.",
+        "proposed_solution": "Tái cấu trúc thành nhóm TTHC liên thông; hệ thống tự động luân chuyển kết quả điện tử từ thủ tục trước sang thủ tục sau mà không yêu cầu người dân nộp lại.",
+        "estimated_impact": {
+          "document_reduction_count": 1,
+          "time_reduction_percent": 25,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R04",
+      "category": "CERTIFICATION_REDUCTION",
+      "name": "Cắt giảm yêu cầu bản sao có chứng thực / công chứng",
+      "severity": "HIGH",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "ITEM_LEVEL",
+        "target_field": "input_documents[].format_requirement",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(bản sao có chứng thực|bản sao công chứng|sao y bản chính|bản chứng thực|có xác nhận của ubnd|có xác nhận của chính quyền|bản sao|công chứng|chứng thực)"
+      },
+      "recommendation": {
+        "action_code": "REMOVE_NOTARIZATION_REQUIREMENT",
+        "title": "Bãi bỏ yêu cầu bản sao chứng thực giấy",
+        "description_template": "Hồ sơ '{matched_item}' đang yêu cầu bản sao có chứng thực, gây tốn kém chi phí và thời gian đi lại.",
+        "proposed_solution": "Sửa đổi thành 'Bản sao điện tử được cấp từ sổ gốc / bản scan kèm ký số' (nếu nộp trực tuyến) hoặc 'Bản sao kèm bản chính để cán bộ đối chiếu' (nếu nộp trực tiếp).",
+        "estimated_impact": {
+          "document_reduction_count": 0,
+          "time_reduction_percent": 10,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R05",
+      "category": "DOCUMENT_CLARITY",
+      "name": "Loại bỏ thành phần hồ sơ mơ hồ, tùy nghi",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "ITEM_LEVEL",
+        "target_field": "input_documents[].name",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(giấy tờ khác có liên quan|tài liệu khác theo yêu cầu|các giấy tờ cần thiết khác|giấy tờ chứng minh khác|tài liệu liên quan khác|giấy giới thiệu)"
+      },
+      "recommendation": {
+        "action_code": "ELIMINATE_AMBIGUOUS_DOCUMENT",
+        "title": "Bãi bỏ quy định yêu cầu giấy tờ không xác định",
+        "description_template": "Thành phần '{matched_item}' chứa từ khóa mở, dễ dẫn đến việc yêu cầu bổ sung hồ sơ tùy tiện.",
+        "proposed_solution": "Xóa bỏ hoàn toàn mục này khỏi thành phần hồ sơ, hoặc quy định đóng khung, liệt kê đích danh tên từng loại giấy tờ cụ thể.",
+        "estimated_impact": {
+          "document_reduction_count": 1,
+          "time_reduction_percent": 15,
+          "cost_saving_level": "MEDIUM"
+        }
+      }
+    },
+    {
+      "rule_id": "R06",
+      "category": "WORKFLOW_SLA",
+      "name": "Rút ngắn thời gian giải quyết (SLA) và số hóa luân chuyển",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "operator": "ANY_OF",
+        "sub_conditions": [
+          {
+            "target_field": "workflow_steps[].description",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)(chuyển hồ sơ giấy|bàn giao trực tiếp|trình ký giấy|đóng dấu đỏ|văn thư gửi|gửi văn bản lấy ý kiến)"
+          },
+          {
+            "target_field": "sla.total_working_days",
+            "operator": "GREATER_THAN_BENCHMARK_MULTIPLIER",
+            "multiplier": 1.5
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "OPTIMIZE_WORKFLOW_AND_SLA",
+        "title": "Tái cấu trúc quy trình nội bộ và cắt giảm thời gian giải quyết",
+        "description_template": "Quy trình còn thao tác luân chuyển thủ công hoặc tổng thời gian ({total_days} ngày) cao hơn mức trung vị của nhóm thủ tục tương tự.",
+        "proposed_solution": "Chuyển sang luân chuyển hồ sơ điện tử, xử lý song song giữa các phòng ban chuyên môn, áp dụng ký số toàn trình và rút ngắn 20% - 30% thời gian SLA.",
+        "estimated_impact": {
+          "document_reduction_count": 0,
+          "time_reduction_percent": 25,
+          "cost_saving_level": "MEDIUM"
+        }
+      }
+    },
+    {
+      "rule_id": "R07",
+      "category": "DECENTRALIZATION",
+      "name": "Phân cấp, ủy quyền giải quyết về cơ sở",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "operator": "ALL_OF",
+        "sub_conditions": [
+          {
+            "target_field": "authority_level",
+            "operator": "IN",
+            "values": [
+              "BO",
+              "TINH"
+            ]
+          },
+          {
+            "target_field": "procedure_name",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)^(cấp lại|gia hạn|điều chỉnh|cấp đổi|xác nhận|chứng nhận|đăng ký hoạt động).*"
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "DECENTRALIZE_AUTHORITY",
+        "title": "Đề xuất phân cấp / ủy quyền thẩm quyền giải quyết",
+        "description_template": "Thủ tục '{procedure_name}' mang tính chất tác nghiệp/cập nhật thông tin nhưng đang tập trung thẩm quyền tại cấp {authority_level}.",
+        "proposed_solution": "Nghiên cứu phân cấp hoặc ủy quyền về cơ quan chuyên môn cấp dưới (Tỉnh/Xã) hoặc cấu hình phê duyệt tự động trên hệ thống thông tin giải quyết TTHC.",
+        "estimated_impact": {
+          "document_reduction_count": 0,
+          "time_reduction_percent": 30,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R08",
+      "category": "NON_TERRITORIAL",
+      "name": "Xóa bỏ rào cản địa giới hành chính",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "target_field": "execution_location_requirement",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(tại nơi thường trú|nơi đăng ký hộ khẩu|nơi đặt trụ sở chính|đúng tuyến|thuộc địa bàn quản lý|nơi cấp lần đầu)"
+      },
+      "recommendation": {
+        "action_code": "ENABLE_NON_TERRITORIAL_SUBMISSION",
+        "title": "Triển khai tiếp nhận và trả kết quả phi địa giới hành chính",
+        "description_template": "Thủ tục đang giới hạn địa điểm nộp hồ sơ theo địa giới hành chính ('{matched_item}').",
+        "proposed_solution": "Cho phép người dân, doanh nghiệp nộp hồ sơ tại bất kỳ Bộ phận Một cửa nào thuận tiện nhất thông qua hệ thống dữ liệu tập trung.",
+        "estimated_impact": {
+          "document_reduction_count": 0,
+          "time_reduction_percent": 20,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R09",
+      "category": "DIGITAL_TRANSFORMATION",
+      "name": "Nâng cấp lên Dịch vụ công trực tuyến toàn trình",
+      "severity": "HIGH",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "operator": "ALL_OF",
+        "sub_conditions": [
+          {
+            "target_field": "online_service_level",
+            "operator": "NOT_EQUALS",
+            "value": "TOAN_TRINH"
+          },
+          {
+            "target_field": "workflow_steps[].description",
+            "operator": "NOT_REGEX_MATCH",
+            "pattern": "(?i)(thẩm định thực tế|kiểm tra hiện trường|sát hạch|khám sức khỏe|lăn tay|thu nhận sinh trắc|chụp ảnh trực tiếp)"
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "UPGRADE_TO_FULL_ONLINE_SERVICE",
+        "title": "Nâng cấp DVC trực tuyến toàn trình và cấp kết quả điện tử",
+        "description_template": "Thủ tục không yêu cầu kiểm tra hiện trường hay gặp mặt trực tiếp nhưng chưa đạt mức DVC trực tuyến toàn trình.",
+        "proposed_solution": "Tái cấu trúc quy trình để cung cấp DVC trực tuyến toàn trình, tích hợp thanh toán trực tuyến và trả kết quả bản điện tử có giá trị pháp lý.",
+        "estimated_impact": {
+          "document_reduction_count": 0,
+          "time_reduction_percent": 35,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R10",
+      "category": "PRE_INSPECTION_AND_FEE",
+      "name": "Chuyển từ Tiền kiểm sang Hậu kiểm & Rà soát phí/pháp lý cũ",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "operator": "ANY_OF",
+        "sub_conditions": [
+          {
+            "target_field": "input_documents[].name",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)(phương án kinh doanh|báo cáo giải trình|đơn xin|xác nhận đủ điều kiện|cam kết bảo vệ|giấy phép con)"
+          },
+          {
+            "target_field": "legal_basis[].promulgation_year",
+            "operator": "LESS_THAN",
+            "value": 2016
+          },
+          {
+            "operator": "ALL_OF",
+            "sub_conditions": [
+              {
+                "target_field": "procedure_name",
+                "operator": "REGEX_MATCH",
+                "pattern": "(?i)(cấp đổi do thay đổi địa giới|cấp lại do sai sót của cơ quan|điều chỉnh địa chỉ hành chính)"
+              },
+              {
+                "target_field": "fee.amount",
+                "operator": "GREATER_THAN",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "SHIFT_POST_INSPECTION_AND_FEE_WAIVER",
+        "title": "Chuyển sang hậu kiểm, cập nhật pháp lý hoặc miễn lệ phí",
+        "description_template": "Phát hiện dấu hiệu tiền kiểm nặng nề, văn bản căn cứ ban hành quá lâu hoặc thu phí bất hợp lý khi thay đổi từ phía cơ quan nhà nước.",
+        "proposed_solution": "Bãi bỏ giấy tờ chứng minh tiền kiểm (thay bằng cơ chế tự công bố/đăng ký và hậu kiểm); miễn phí nếu cấp đổi do thay đổi địa giới hành chính; cập nhật văn bản quy phạm mới.",
+        "estimated_impact": {
+          "document_reduction_count": 1,
+          "time_reduction_percent": 20,
+          "cost_saving_level": "HIGH"
+        }
+      }
+    },
+    {
+      "rule_id": "R11",
+      "category": "WORKFLOW_STEP",
+      "name": "Rà soát khâu trung gian trong trình tự",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "ITEM_LEVEL",
+        "target_field": "workflow_steps[].description",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(chuyển hồ sơ|xác minh|thẩm định|phê duyệt)"
+      },
+      "recommendation": {
+        "action_code": "REVIEW_STEP",
+        "title": "Cắt giảm hoặc gộp bước",
+        "proposed_solution": "Rà soát để cắt giảm hoặc gộp bước này.",
+        "estimated_impact": {
+          "document_reduction_count": 0
+        }
+      }
+    }
+  ]
+}
