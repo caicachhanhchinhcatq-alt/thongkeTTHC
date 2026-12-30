@@ -726,8 +726,14 @@ function dgTim(){const q=norm(DG_Q),ra=[];
   for(const x of dgAll()){let hit='';if(q){for(const[k,t]of NDF){const l=dgDong(x,k).find(l=>norm(l).includes(q));if(l){hit=t+': '+l;break}}if(!hit&&!norm(x.ten).includes(q))continue}ra.push({x,hit})}
   return `<div class="mut">${ra.length} thủ tục</div>`+ra.map(({x,hit})=>`<div class="box" style="cursor:pointer;padding:10px" onclick="dgMo('${x.id}')"><b>${esc(x.ten)}</b> ${DG().ds[x.id]?'✓ đã đưa vào đề xuất':''}<div class="mut">${x.cap==='tinh'?'Cấp tỉnh':'Cấp xã'} • ${esc(x.nhom)}${ndEmpty(x.noiDung)?' • chưa có nội dung':''}</div>${hit?`<div class="hist">${esc(hit)}</div>`:''}</div>`).join('')}
 function dgLoc(v){DG_Q=v;$('#dg_list').innerHTML=dgTim()}
-function dgMo(id){DG_ID=id;render();scrollTo(0,0)}
-function dgSang(t){DG_TAB=t;DG_ID=null;render()}
+// Bảng công cụ nổi: nằm ngoài vùng render() nên dữ liệu đang gõ không bị vẽ lại
+const DG_MAU={'Có cơ sở dữ liệu':'#3b82f6','Giấy tờ rườm rà':'#f59e0b','Khâu trung gian':'#ef4444'};
+function dgMo(id){const x=S.items.find(x=>x.id===id);if(!x)return;DG_ID=id;let m=$('#dg_dlg');
+  if(!m){m=document.createElement('dialog');m.id='dg_dlg';m.style.cssText='width:min(960px,96vw);max-height:92vh;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)';m.onclose=()=>{DG_ID=null};document.body.appendChild(m)}
+  m.innerHTML=dgForm(x);m.showModal();dgBuoc(1)}
+function dgBuoc(n){const m=$('#dg_dlg');m.querySelectorAll('[data-buoc]').forEach(e=>e.hidden=+e.dataset.buoc!==n);m.querySelectorAll('[data-nut]').forEach(e=>e.classList.toggle('alt',+e.dataset.nut!==n));m.scrollTop=0}
+function dgNhom(k){$('#dg_dlg').querySelectorAll('[data-nhom]').forEach(e=>e.hidden=!!k&&e.dataset.nhom!==k)}
+function dgSang(t){DG_TAB=t;$('#dg_dlg')?.close();render()}
 function dgQuet(x){const r=[],hs=dgDong(x,'hoSo');
   CSDL.forEach(([ten,re])=>hs.filter(t=>re.test(t)&&!/^(?:[a-zđ0-9]\)\s*)?(?:thành phần hồ sơ:\s*)?(?:\d+\s*)?(phiếu|đơn|tờ khai|văn bản đề nghị|giấy đề nghị)/i.test(t)).forEach(t=>r.push({loai:'Có cơ sở dữ liệu',cau:`Không yêu cầu người dân nộp, xuất trình “${t}” khi đã tra cứu được từ ${ten}.`,giay:1})));
   hs.filter(t=>/bản sao|công chứng|chứng thực/i.test(t)).forEach(t=>r.push({loai:'Giấy tờ rườm rà',cau:`Đối với “${t}”: chấp nhận bản chụp kèm bản chính để đối chiếu, không bắt buộc bản sao chứng thực.`}));
@@ -736,22 +742,25 @@ function dgQuet(x){const r=[],hs=dgDong(x,'hoSo');
 const GIAI_THICH={'Có cơ sở dữ liệu':['Giấy tờ có thể không cần người dân nộp','Hồ sơ đang yêu cầu giấy tờ mà thông tin trong đó có thể đã nằm trong cơ sở dữ liệu. Cần kiểm tra: đơn vị có tra cứu được thật không.'],
   'Giấy tờ rườm rà':['Yêu cầu bản sao, công chứng, chứng thực','Người dân phải đi sao, chứng thực giấy tờ. Cần xem: đối chiếu với bản chính có đủ không.'],
   'Khâu trung gian':['Bước hồ sơ phải chuyển qua nhiều nơi','Trong trình tự có bước chuyển hồ sơ, xác minh, thẩm định hoặc phê duyệt. Đây chưa chắc là thừa. Cần xem: bước nào bỏ được, gộp được hoặc rút ngắn được.']};
-function dgKetQua(q){const g=Object.entries(GIAI_THICH).map(([k,[ten,gt]])=>{const a=q.filter(f=>f.loai===k);return a.length?`<div style="margin-top:12px"><b>${ten} (${a.length})</b><div class="mut">${gt}</div>${a.map((f,i)=>`<details><summary class="hist">${i+1}. ${esc((f.cau.match(/“([^]*)”/)||[0,f.cau])[1].slice(0,90))}… (bấm để xem đủ)</summary><div class="hist">${esc(f.cau)}</div></details>`).join('')}</div>`:''}).join('');
-  return `<b>Phần mềm tự rà: những chỗ nên xem lại</b><div class="mut">Phần mềm chỉ dò theo từ khóa để nhắc bạn chỗ cần xem. Đây chưa phải đề xuất, có thể đúng hoặc không.</div>${g||'<div class="mut">Không thấy chỗ nào theo từ khóa. Bạn vẫn có thể hỏi Gemini hoặc tự nhập.</div>'}`}
+function dgKetQua(q){const g=Object.entries(GIAI_THICH).map(([k,[ten,gt]])=>{const a=q.filter(f=>f.loai===k);return a.length?`<div data-nhom="${k}" style="margin-top:12px;border-left:5px solid ${DG_MAU[k]};padding-left:10px"><b>${ten} (${a.length})</b><div class="mut">${gt}</div>${a.map((f,i)=>`<details><summary class="hist">${i+1}. ${esc((f.cau.match(/“([^]*)”/)||[0,f.cau])[1].slice(0,90))}… (bấm để xem đủ)</summary><div class="hist">${esc(f.cau)}</div></details>`).join('')}</div>`:''}).join('');
+  return `<b>Phần mềm tự rà: những chỗ nên xem lại</b><div class="mut">Phần mềm chỉ dò theo từ khóa để nhắc bạn chỗ cần xem. Đây chưa phải đề xuất, có thể đúng hoặc không.</div><div class="row" style="margin-top:8px"><button class="b sm alt" onclick="dgNhom('')">Tất cả (${q.length})</button>${Object.keys(GIAI_THICH).map(k=>`<button class="b sm alt" style="border-color:${DG_MAU[k]}" onclick="dgNhom('${k}')">${k} (${q.filter(f=>f.loai===k).length})</button>`).join('')}</div>${g||'<div class="mut">Không thấy chỗ nào theo từ khóa. Bạn vẫn có thể hỏi Gemini hoặc tự nhập.</div>'}`}
 const dgMuc=(t,v)=>`<div style="margin:10px 0"><label style="display:block">${t}</label>${v}</div>`;
 function dgForm(x){const d=DG(),e=d.ds[x.id]||{},q=dgQuet(x),ta=(id,v,n)=>`<textarea id="${id}" rows="${n}" style="width:100%">${esc(v||'')}</textarea>`,num=(id,v)=>`<input id="${id}" type="number" min="0" value="${v??''}" style="width:160px">`;
   const vb=dgDong(x,'canCu').filter(t=>/^(Bộ luật|Luật|Pháp lệnh|Nghị định|Thông tư)/i.test(t)&&!/phí/i.test(t)).join('\n'),han=String((x.noiDung||{}).thoiHan||'');
-  return `<button class="b sm alt" onclick="dgSang('tc')">← Danh sách</button><div class="box"><h3>${esc(x.ten)}</h3>
-  ${NDF.map(([k,t])=>{const a=dgDong(x,k);return a.length?`<details ${['hoSo','thoiHan','trinhTu'].includes(k)?'open':''}><summary><b>${t}</b></summary>${a.map(l=>`<div class="hist" ${DG_Q&&norm(l).includes(norm(DG_Q))?'style="background:#7a6410;color:#fff"':''}>${esc(l)}</div>`).join('')}</details>`:''}).join('')}</div>
-  <div class="box">${dgKetQua(q)}
+  const dau=l=>q.filter(f=>f.cau.includes('“'+l+'”')).map(f=>DG_MAU[f.loai])[0];
+  return `<div class="row" style="justify-content:space-between"><h3 style="margin:0;flex:1">${esc(x.ten)}</h3><button class="b sm alt" onclick="dgSang(DG_TAB)">Đóng ✕</button></div>
+  <div class="row" style="margin:10px 0">${['Bước 1. Đọc thủ tục','Bước 2. Tìm dấu hiệu','Bước 3. Lập phương án'].map((t,i)=>`<button class="b sm" data-nut="${i+1}" onclick="dgBuoc(${i+1})">${t}</button>`).join('')}</div>
+  <div data-buoc="1" class="box"><div class="mut">Dòng có vạch màu là chỗ có dấu hiệu: xanh = có cơ sở dữ liệu, cam = giấy tờ rườm rà, đỏ = khâu trung gian.</div>
+  ${NDF.map(([k,t])=>{const a=dgDong(x,k);return a.length?`<details ${['hoSo','thoiHan','trinhTu'].includes(k)?'open':''}><summary><b>${t}</b></summary>${a.map(l=>`<div class="hist" ${DG_Q&&norm(l).includes(norm(DG_Q))?'style="background:#7a6410;color:#fff"':dau(l)?`style="border-left:5px solid ${dau(l)};padding-left:8px"`:''}>${esc(l)}</div>`).join('')}</details>`:''}).join('')}<button class="b" onclick="dgBuoc(2)">Tiếp: tìm dấu hiệu →</button></div>
+  <div data-buoc="2" class="box">${dgKetQua(q)}
   <div class="row" style="margin-top:8px"><button class="b sm alt" onclick="dgChep('${x.id}')">Tự soạn: chép các gợi ý trên xuống ô đề xuất</button><button class="b sm" id="dg_ai" onclick="dgAI('${x.id}')">Nhờ Gemini (AI) soạn đề xuất</button></div><div class="mut">Chọn một trong hai nút. Nội dung sẽ được điền vào ô bên dưới (thay nội dung đang có) để bạn sửa.</div><div id="dg_st"></div></div>
-  <div class="box">${dgMuc('Phương án: sửa lại thủ tục, hay bỏ hẳn thủ tục',`<select id="f_pa"><option value="">Sửa đổi, bổ sung</option><option value="bb" ${e.pa==='bb'?'selected':''}>Bãi bỏ</option></select>`)}
+  <div data-buoc="3" class="box">${dgMuc('Phương án: sửa lại thủ tục, hay bỏ hẳn thủ tục',`<select id="f_pa"><option value="">Sửa đổi, bổ sung</option><option value="bb" ${e.pa==='bb'?'selected':''}>Bãi bỏ</option></select>`)}
   ${dgMuc('Đề xuất thay đổi điều gì (mỗi dòng một ý, câu này được đưa nguyên vào báo cáo)',ta('f_nd',e.nd,8))}${dgMuc('Vì sao đề xuất như vậy',ta('f_ld',e.ld,3))}${dgMuc('Văn bản nào cần sửa (xóa văn bản không liên quan, ghi thêm điều, khoản)',ta('f_vb',e.vb??vb,3))}
   <div class="mut">Thời hạn hiện hành: ${esc(han)||'(trống)'}</div>${dgMuc('Hiện nay giải quyết trong bao nhiêu ngày',num('f_cu',e.cu??(han.match(/(\d+)\s*(?:\([^)]*\)\s*)?ngày/i)||[])[1]))}${dgMuc('Đề xuất còn bao nhiêu ngày (không giảm thì để trống)',num('f_moi',e.moi))}
   ${dgMuc('Người dân bớt được bao nhiêu loại giấy tờ',num('f_giay',e.giay??0))}${dgMuc('Một năm có khoảng bao nhiêu hồ sơ (ít: 100, trung bình: 500, nhiều: 1000)',`<input id="f_hs" type="number" list="dg_muc" value="${e.hs??100}" style="width:160px"><datalist id="dg_muc"><option value="1000">Nhiều</option><option value="500">Trung bình</option><option value="100">Ít</option></datalist>`)}
   <label><input type="checkbox" id="f_on" ${e.on?'checked':''}> Đề xuất cho nộp qua mạng (chỉ tích khi hiện chưa có và làm được)</label>
-  <button class="b" onclick="dgThem('${x.id}')">Đưa vào danh sách đề xuất</button></div>`}
-function dgChep(id){const q=dgQuet(S.items.find(x=>x.id===id));$('#f_nd').value=q.map(f=>f.cau).join('\n');$('#f_giay').value=q.filter(f=>f.giay).length}
+  <button class="b" onclick="dgThem('${x.id}')">Đưa vào danh sách đề xuất</button><div id="dg_loi" class="warn" hidden></div></div>`}
+function dgChep(id){const q=dgQuet(S.items.find(x=>x.id===id));$('#f_nd').value=q.map(f=>f.cau).join('\n');$('#f_giay').value=q.filter(f=>f.giay).length;dgBuoc(3)}
 async function dgAI(id){const x=S.items.find(x=>x.id===id),d=DG(),st=$('#dg_st'),b=$('#dg_ai');b.disabled=true;st.textContent='Gemini đang phân tích…';
   try{const r=await gem([{text:`Bạn rà soát thủ tục hành chính của Công an. Chỉ dựa vào nội dung dưới đây, đề xuất đơn giản hóa thực tế; không bịa văn bản, cơ sở dữ liệu. Không đề xuất trực tuyến hay dùng dữ liệu cho việc buộc phải xác minh trực tiếp, hồ sơ gốc (nhất là chính sách, bảo hiểm) nếu không chắc khả thi. Viết câu đầy đủ, dễ hiểu; nêu hiện hành yêu cầu gì và đề xuất thay đổi gì. Nếu không nên đơn giản hóa thì để noiDung rỗng.
 Cơ sở dữ liệu theo QĐ 11/2026: ${CSDL.map(c=>c[0]).join('; ')}.
@@ -760,10 +769,10 @@ Thủ tục: ${x.ten} (lĩnh vực ${x.nhom})
 ${NDF.map(([k,t])=>t+': '+((x.noiDung||{})[k]||'')).join('\n')}`}],m=>st.textContent=m);
     const a=parseJSON(r.text,r.meta);if(DG_ID!==id)return;
     $('#f_nd').value=(a.noiDung||[]).join('\n');$('#f_ld').value=a.lyDo||'';$('#f_giay').value=a.soGiayToBo||0;if(a.soNgaySau!=null)$('#f_moi').value=a.soNgaySau;
-    st.textContent=(a.noiDung||[]).length?'Đã điền bên dưới. Kiểm tra, sửa trước khi đưa vào danh sách.':'Gemini thấy chưa nên đơn giản hóa thủ tục này.'
+    st.textContent=(a.noiDung||[]).length?'Đã điền bên dưới. Kiểm tra, sửa trước khi đưa vào danh sách.':'Gemini thấy chưa nên đơn giản hóa thủ tục này.';if((a.noiDung||[]).length)dgBuoc(3)
   }catch(e){st.textContent='Lỗi: '+e.message}finally{b.disabled=false}}
 function dgThem(id){const v=i=>$('#f_'+i).value.trim(),so=i=>v(i)===''?null:+v(i),pa=v('pa');
-  if(!v('nd')&&pa!=='bb')return toast('Chưa có nội dung đơn giản hóa','err');
+  if(!v('nd')&&pa!=='bb'){const l=$('#dg_loi');l.hidden=false;l.textContent='Chưa có nội dung đơn giản hóa';return}
   DG().ds[id]={pa,nd:v('nd'),ld:v('ld'),vb:v('vb'),cu:so('cu'),moi:so('moi'),giay:so('giay')||0,hs:so('hs')||0,on:$('#f_on').checked,duyet:false};save();toast('Đã đưa vào danh sách đề xuất');dgSang('tc')}
 function dgLoiIch(x,e){const d=DG(),[di,on,trang]=DM[d.vung][x.cap==='tinh'?'tinh':'xa'],w=d.tn/(12*22*8),tr=Math.max(dgDong(x,'hoSo').length,e.giay);
   const truoc=e.hs*(di+tr*trang)*w,sau=e.pa==='bb'?0:e.hs*((e.on?on:di)+(tr-e.giay)*trang)*w;return d.tn&&e.hs?{truoc,sau,tk:truoc-sau}:null}
@@ -771,7 +780,7 @@ const dgDS=()=>dgAll().filter(x=>DG().ds[x.id]).map(x=>({x,e:DG().ds[x.id]}));
 function dgDuyet(id,v){(id?[id]:Object.keys(DG().ds)).forEach(i=>DG().ds[i].duyet=v);save();render()}
 function dgXoa(id){delete DG().ds[id];save();render()}
 function dgSet(k,v){DG()[k]=v;save()}
-function vDg(){const d=DG(),x=DG_ID&&S.items.find(x=>x.id===DG_ID);if(x)return dgForm(x);
+function vDg(){const d=DG();
   const ds=dgDS(),tabs=`<div class="row"><button class="b sm ${DG_TAB==='tc'?'':'alt'}" onclick="dgSang('tc')">1. Tra cứu, rà soát</button><button class="b sm ${DG_TAB==='ds'?'':'alt'}" onclick="dgSang('ds')">2. Danh sách đề xuất (${ds.length})</button></div>`;
   if(DG_TAB==='tc')return tabs+`<input placeholder="Gõ từ khóa, ví dụ: giấy phép" value="${esc(DG_Q)}" oninput="dgLoc(this.value)" style="width:100%;margin:10px 0"><div id="dg_list">${dgTim()}</div>`;
   return tabs+`<div class="box"><div class="row"><button class="b sm" onclick="dgDuyet(null,true)">Duyệt tất cả</button><button class="b sm alt" onclick="dgDuyet(null,false)">Bỏ duyệt tất cả</button></div>
