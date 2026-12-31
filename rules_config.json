@@ -457,10 +457,20 @@
         "ALL"
       ],
       "trigger": {
-        "target_scope": "ITEM_LEVEL",
-        "target_field": "declared_information",
-        "operator": "REGEX_MATCH",
-        "pattern": "(?i)(ngày(, tháng, năm| tháng năm)? sinh(?! hoạt)|giới tính|(?<!bảo hiểm trách nhiệm )(?<!hành )nghề nghiệp|nơi sinh(?! hoạt)|quê quán|(?<=[,:;(] ?)(dân tộc|tôn giáo)(?! và| thiểu số| nội trú)|(nơi đăng ký|hộ khẩu) thường trú|(nơi|ngày) cấp (thẻ )?(cccd|căn cước)|ngày cấp, nơi cấp|(?<!xác nhận )tình trạng hôn nhân|tờ khai|phiếu khai)"
+        "operator": "ANY_OF",
+        "sub_conditions": [
+          {
+            "target_scope": "ITEM_LEVEL",
+            "target_field": "declared_information",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)(ngày(, tháng, năm| tháng năm)? sinh(?! hoạt)|giới tính|(?<!bảo hiểm trách nhiệm )(?<!hành )nghề nghiệp|nơi sinh(?! hoạt)|quê quán|(?<=[,:;(] ?)(dân tộc|tôn giáo)(?! và| thiểu số| nội trú)|(nơi đăng ký|hộ khẩu) thường trú|(nơi|ngày) cấp (thẻ )?(cccd|căn cước)|ngày cấp, nơi cấp|(?<!xác nhận )tình trạng hôn nhân|tờ khai|phiếu khai)"
+          },
+          {
+            "target_field": "input_documents[].name",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)(đơn (trình báo|đề nghị|xin|đăng ký)|mẫu (số )?tk ?\\d+)"
+          }
+        ]
       },
       "recommendation": {
         "action_code": "DECLARE_ID_ONLY",
