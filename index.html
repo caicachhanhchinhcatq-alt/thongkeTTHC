@@ -53,10 +53,11 @@ Thực hiện Thông tư số 22/2026/TT-BTP của Bộ trưởng Bộ Tư pháp
 Thực hiện Quyết định số 10309/QĐ-BCA-V03 ngày 31/12/2025 của Bộ trưởng Bộ Công an về Kế hoạch cải cách hành chính, kiểm soát thủ tục hành chính, thực hiện cơ chế một cửa, một cửa liên thông trong Công an nhân dân năm 2026;`,gon=n=>String(n).replace(/^[\s\-+•*]+/,"").replace(/[\s;.,]+$/,""),DG=()=>{const n=S.cfg.dg=S.cfg.dg||{};return n.ds=n.ds||{},n.cc=n.cc??CAN_CU,n.vung=DM[n.vung]?n.vung:"miennui",n.tn=n.tn||0,n};let DG_Q="",DG_ID=null,DG_TAB="tc";const dgSo=n=>Math.round(n).toLocaleString("vi-VN"),dgDong=(n,t)=>String((n.noiDung||{})[t]||"").split(`
 `).map(gon).filter(Boolean),dgAll=()=>S.items.filter(n=>n.status!=="bb"&&!n.ngoai);function dgTim(){const n=norm(DG_Q),t=[];for(const e of dgAll()){let i="";if(n){for(const[c,a]of NDF){const h=dgDong(e,c).find(o=>norm(o).includes(n));if(h){i=a+": "+h;break}}if(!i&&!norm(e.ten).includes(n))continue}t.push({x:e,hit:i})}return`<div class="mut">${t.length} thủ tục</div>`+t.map(({x:e,hit:i})=>`<div class="box" style="cursor:pointer;padding:10px" onclick="dgMo('${e.id}')"><b>${esc(e.ten)}</b> ${DG().ds[e.id]?"✓ đã đưa vào đề xuất":""}<div class="mut">${e.cap==="tinh"?"Cấp tỉnh":"Cấp xã"} • ${esc(e.nhom)}${ndEmpty(e.noiDung)?" • chưa có nội dung":""}</div>${i?`<div class="hist">${esc(i)}</div>`:""}</div>`).join("")}function dgLoc(n){DG_Q=n,$("#dg_list").innerHTML=dgTim()}const DG_MAU={};function dgMo(n){const t=S.items.find(i=>i.id===n);if(!t)return;DG_ID=n;let e=$("#dg_dlg");e||(e=document.createElement("dialog"),e.id="dg_dlg",e.style.cssText="width:min(960px,96vw);max-height:92vh;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)",e.onclose=()=>{DG_ID=null},document.body.appendChild(e)),e.innerHTML=dgForm(t),e.showModal(),dgBuoc(1)}function dgBuoc(n){const t=$("#dg_dlg");t.querySelectorAll("[data-buoc]").forEach(e=>e.hidden=+e.dataset.buoc!==n),t.querySelectorAll("[data-nut]").forEach(e=>e.classList.toggle("alt",+e.dataset.nut!==n)),t.scrollTop=0}function dgNhom(n){$("#dg_dlg").querySelectorAll("[data-nhom]").forEach(t=>t.hidden=!!n&&t.dataset.nhom!==n)}function dgSang(n){DG_TAB=n,$("#dg_dlg")?.close(),render()}let RL={schema_version:"1.0.0",description:"",rules:[]},RL_LOI="";
 const RL_KHOA="rules_them",
-RL_TRUONG={"input_documents[].name":["hoSo"],"input_documents[].format_requirement":["hoSo"],"workflow_steps[].description":["trinhTu"],"execution_location_requirement":["cachThuc","trinhTu","coQuan"]},
+RL_TRUONG={"input_documents[].name":["hoSo"],"input_documents[].format_requirement":["hoSo"],"workflow_steps[].description":["trinhTu"],"execution_location_requirement":["cachThuc","trinhTu","coQuan"],"declared_information":["hoSo","trinhTu","yeuCau"]},
 RL_CHON=[["input_documents[].name","Thành phần hồ sơ"],["workflow_steps[].description","Trình tự thực hiện"],["execution_location_requirement","Cách thức, trình tự, cơ quan"],["procedure_name","Tên thủ tục"]],
 RL_MUC={CRITICAL:["Rất quan trọng","#ef4444"],HIGH:["Cao","#f59e0b"],MEDIUM:["Trung bình","#3b82f6"]},
 RL_DON=/^(?:[a-zđ0-9]\)\s*)?(?:thành phần hồ sơ:\s*)?(?:\d+\s*)?(phiếu|đơn|tờ khai|văn bản đề nghị|giấy đề nghị)/i;
+function rlTen(r){return String(r.name).replace(/['"\\<>&]/g,"")}
 function rlThem(){try{return JSON.parse(localStorage.getItem(RL_KHOA))||[]}catch{return[]}}
 let RL_FILE=[];
 function rlGop(){
@@ -70,8 +71,8 @@ function rlGop(){
   for(const o of[GIAI_THICH,DG_MAU])for(const k in o)delete o[k];
   RL.rules.filter(r=>r.enabled!==false).forEach(r=>{
     const m=RL_MUC[r.severity]||RL_MUC.MEDIUM;
-    GIAI_THICH[r.rule_id]=[esc(r.name),"Mức độ: "+m[0]+". "+esc(r.recommendation.title||"")];
-    DG_MAU[r.rule_id]=m[1]})
+    GIAI_THICH[rlTen(r)]=[esc(rlTen(r)),"Mức độ: "+m[0]+". "+esc(r.recommendation.title||"")];
+    DG_MAU[rlTen(r)]=m[1]})
 }
 async function rlLoad(){
   try{
@@ -115,7 +116,7 @@ function dgQuet(x){
     for(const d of ds){
       const csdl=r.rule_id==="R01"&&CSDL.find(c=>c[1].test(d)),dem=giam&&!daDem.has(d);
       dem&&daDem.add(d);
-      kq.push({loai:r.rule_id,cau:`Đối với “${d}”: ${r.recommendation.proposed_solution}${csdl?` (${csdl[0]})`:""}`,giay:dem?1:0})
+      kq.push({loai:rlTen(r),cau:`Đối với “${d}”: ${r.recommendation.proposed_solution}${csdl?` (${csdl[0]})`:""}`,giay:dem?1:0})
     }
   }
   return kq
@@ -123,7 +124,7 @@ function dgQuet(x){
 function vRules(){
   const them=rlThem();
   return`<div class="box"><h3>Bộ rule đơn giản hóa (${RL.rules.length} rule)</h3>${RL_LOI?`<div class="err">${esc(RL_LOI)}</div>`:""}
-  <details><summary class="hist">Xem danh sách rule</summary>${RL.rules.map(r=>`<div class="hist">${esc(r.rule_id)}. ${esc(r.name)}${r.enabled===false?" (đang tắt)":""}${them.some(t=>t.rule_id===r.rule_id)?` <span class="tag moi">chưa đưa lên GitHub</span> <button class="b sm alt" onclick="rlXoa('${esc(r.rule_id)}')">Xóa</button>`:""}</div>`).join("")}</details>
+  <details><summary class="hist">Xem danh sách rule</summary>${RL.rules.map(r=>`<div class="hist">${esc(r.name)}${r.enabled===false?" (đang tắt)":""}${them.some(t=>t.rule_id===r.rule_id)?` <span class="tag moi">chưa đưa lên GitHub</span> <button class="b sm alt" onclick="rlXoa('${esc(r.rule_id)}')">Xóa</button>`:""}</div>`).join("")}</details>
   <label class="mut">Tên rule</label><input id="rl_ten" style="width:100%">
   <label class="mut">Dò trong</label><select id="rl_truong">${RL_CHON.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
   <label class="mut">Mức độ</label><select id="rl_muc">${Object.entries(RL_MUC).map(([v,[n]])=>`<option value="${v}">${n}</option>`).join("")}</select>

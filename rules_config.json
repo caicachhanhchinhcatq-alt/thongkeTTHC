@@ -5,7 +5,7 @@
     {
       "rule_id": "R01",
       "category": "SHARED_DATA",
-      "name": "Bãi bỏ giấy tờ đã có trong Cơ sở dữ liệu dùng chung",
+      "name": "Bỏ giấy tờ đã có trong CSDL (chỉ nộp một lần)",
       "severity": "CRITICAL",
       "enabled": true,
       "applicable_domains": [
@@ -39,9 +39,9 @@
     {
       "rule_id": "R02",
       "category": "FORM_OPTIMIZATION",
-      "name": "Hợp nhất biểu mẫu và tự động điền thông tin trùng lặp",
+      "name": "Gộp các mẫu đơn trùng thông tin",
       "severity": "HIGH",
-      "enabled": true,
+      "enabled": false,
       "applicable_domains": [
         "ALL"
       ],
@@ -67,7 +67,7 @@
     {
       "rule_id": "R03",
       "category": "INTERCONNECTION",
-      "name": "Liên thông thủ tục hành chính kế thừa kết quả",
+      "name": "Không đòi lại kết quả do cơ quan đã cấp",
       "severity": "HIGH",
       "enabled": true,
       "applicable_domains": [
@@ -96,7 +96,7 @@
     {
       "rule_id": "R04",
       "category": "CERTIFICATION_REDUCTION",
-      "name": "Cắt giảm yêu cầu bản sao có chứng thực / công chứng",
+      "name": "Bỏ yêu cầu công chứng, bản sao chứng thực",
       "severity": "HIGH",
       "enabled": true,
       "applicable_domains": [
@@ -123,7 +123,7 @@
     {
       "rule_id": "R05",
       "category": "DOCUMENT_CLARITY",
-      "name": "Loại bỏ thành phần hồ sơ mơ hồ, tùy nghi",
+      "name": "Ghi rõ tên giấy tờ, không ghi chung chung",
       "severity": "CRITICAL",
       "enabled": true,
       "applicable_domains": [
@@ -150,7 +150,7 @@
     {
       "rule_id": "R06",
       "category": "WORKFLOW_SLA",
-      "name": "Rút ngắn thời gian giải quyết (SLA) và số hóa luân chuyển",
+      "name": "Số hóa luân chuyển hồ sơ, rút ngắn thời hạn",
       "severity": "MEDIUM",
       "enabled": true,
       "applicable_domains": [
@@ -187,7 +187,7 @@
     {
       "rule_id": "R07",
       "category": "DECENTRALIZATION",
-      "name": "Phân cấp, ủy quyền giải quyết về cơ sở",
+      "name": "Phân cấp cho cấp dưới giải quyết",
       "severity": "MEDIUM",
       "enabled": true,
       "applicable_domains": [
@@ -227,7 +227,7 @@
     {
       "rule_id": "R08",
       "category": "NON_TERRITORIAL",
-      "name": "Xóa bỏ rào cản địa giới hành chính",
+      "name": "Cho nộp hồ sơ không phụ thuộc địa giới",
       "severity": "MEDIUM",
       "enabled": true,
       "applicable_domains": [
@@ -254,7 +254,7 @@
     {
       "rule_id": "R09",
       "category": "DIGITAL_TRANSFORMATION",
-      "name": "Nâng cấp lên Dịch vụ công trực tuyến toàn trình",
+      "name": "Đưa lên trực tuyến toàn trình",
       "severity": "HIGH",
       "enabled": true,
       "applicable_domains": [
@@ -291,7 +291,7 @@
     {
       "rule_id": "R10",
       "category": "PRE_INSPECTION_AND_FEE",
-      "name": "Chuyển từ Tiền kiểm sang Hậu kiểm & Rà soát phí/pháp lý cũ",
+      "name": "Rà soát quy định, giấy tờ, lệ phí đã lỗi thời",
       "severity": "MEDIUM",
       "enabled": true,
       "applicable_domains": [
@@ -343,7 +343,7 @@
     {
       "rule_id": "R11",
       "category": "WORKFLOW_STEP",
-      "name": "Rà soát khâu trung gian trong trình tự",
+      "name": "Cắt giảm bước trung gian",
       "severity": "MEDIUM",
       "enabled": true,
       "applicable_domains": [
@@ -359,6 +359,113 @@
         "action_code": "REVIEW_STEP",
         "title": "Cắt giảm hoặc gộp bước",
         "proposed_solution": "Rà soát để cắt giảm hoặc gộp bước này.",
+        "estimated_impact": {
+          "document_reduction_count": 0
+        }
+      }
+    },
+    {
+      "rule_id": "R12",
+      "category": "ND385",
+      "name": "Giữ tiền kiểm (dữ liệu nhân thân, tài sản gốc)",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "target_field": "procedure_name",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(căn cước|khai sinh|khai tử|kết hôn|hộ chiếu|quốc tịch|lý lịch tư pháp|giấy phép lái xe|đăng ký xe|quyền sử dụng đất)"
+      },
+      "recommendation": {
+        "action_code": "KEEP_PRE_CHECK",
+        "title": "Bảo vệ dữ liệu gốc",
+        "proposed_solution": "Giữ tiền kiểm để bảo đảm chính xác dữ liệu gốc; đối soát điện tử qua CSDL thay cho hồ sơ giấy.",
+        "estimated_impact": {
+          "document_reduction_count": 0
+        }
+      }
+    },
+    {
+      "rule_id": "R13",
+      "category": "ND385",
+      "name": "🚩 Xem xét chuyển tiền kiểm sang hậu kiểm",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "operator": "ALL_OF",
+        "sub_conditions": [
+          {
+            "target_scope": "PROCEDURE_LEVEL",
+            "target_field": "procedure_name",
+            "operator": "NOT_REGEX_MATCH",
+            "pattern": "(?i)(căn cước|khai sinh|khai tử|kết hôn|hộ chiếu|quốc tịch|lý lịch tư pháp|giấy phép lái xe|đăng ký xe|quyền sử dụng đất)"
+          },
+          {
+            "target_scope": "PROCEDURE_LEVEL",
+            "target_field": "procedure_name",
+            "operator": "REGEX_MATCH",
+            "pattern": "(?i)(phòng cháy|pccc|xây dựng|an toàn thực phẩm|môi trường|kinh doanh|quảng cáo|thẩm duyệt|nghiệm thu)"
+          }
+        ]
+      },
+      "recommendation": {
+        "action_code": "POST_CHECK",
+        "title": "Theo mức độ rủi ro",
+        "proposed_solution": "Đánh giá khả năng giảm tiền kiểm, tăng hậu kiểm trên cơ sở quản lý rủi ro: tổ chức, cá nhân tự khai, tự chịu trách nhiệm; cơ quan kiểm tra sau.",
+        "estimated_impact": {
+          "document_reduction_count": 0
+        }
+      }
+    },
+    {
+      "rule_id": "R14",
+      "category": "ND385",
+      "name": "Cắt giảm giấy tờ xác nhận trung gian",
+      "severity": "HIGH",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "PROCEDURE_LEVEL",
+        "target_field": "input_documents[].name",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)(giấy xác nhận|sơ yếu lý lịch|xác nhận của (ủy ban|công an)|sổ hộ khẩu|giấy phép con|bản cam kết|giấy chứng nhận đăng ký|sao y bản chính)"
+      },
+      "recommendation": {
+        "action_code": "CUT_INTERMEDIATE",
+        "title": "Bỏ xác nhận trung gian",
+        "proposed_solution": "Bãi bỏ yêu cầu nộp; cơ quan giải quyết tự khai thác, xác minh dữ liệu.",
+        "estimated_impact": {
+          "document_reduction_count": 1
+        }
+      }
+    },
+    {
+      "rule_id": "R15",
+      "category": "DATA_REUSE",
+      "name": "Chỉ cần số định danh, không bắt kê khai lại thông tin cá nhân",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "applicable_domains": [
+        "ALL"
+      ],
+      "trigger": {
+        "target_scope": "ITEM_LEVEL",
+        "target_field": "declared_information",
+        "operator": "REGEX_MATCH",
+        "pattern": "(?i)((?<!ghi rõ )(?<!ghi )họ(, chữ đệm)? (và )?tên|ngày(, tháng, năm| tháng năm)? sinh(?! hoạt)|giới tính|(?<!bảo hiểm trách nhiệm )(?<!hành )nghề nghiệp|nơi sinh(?! hoạt)|quê quán|tờ khai|phiếu khai)"
+      },
+      "recommendation": {
+        "action_code": "DECLARE_ID_ONLY",
+        "title": "Một số định danh thay cho nhiều ô kê khai",
+        "proposed_solution": "Chỉ yêu cầu kê khai số định danh cá nhân; bỏ các ô họ tên, ngày tháng năm sinh, giới tính, nghề nghiệp… trên biểu mẫu, cơ quan giải quyết tự khai thác từ CSDL quốc gia về dân cư.",
         "estimated_impact": {
           "document_reduction_count": 0
         }
