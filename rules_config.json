@@ -460,12 +460,12 @@
         "target_scope": "ITEM_LEVEL",
         "target_field": "declared_information",
         "operator": "REGEX_MATCH",
-        "pattern": "(?i)((?<!ghi rõ )(?<!ghi )họ(, chữ đệm)? (và )?tên|ngày(, tháng, năm| tháng năm)? sinh(?! hoạt)|giới tính|(?<!bảo hiểm trách nhiệm )(?<!hành )nghề nghiệp|nơi sinh(?! hoạt)|quê quán|tờ khai|phiếu khai)"
+        "pattern": "(?i)(ngày(, tháng, năm| tháng năm)? sinh(?! hoạt)|giới tính|(?<!bảo hiểm trách nhiệm )(?<!hành )nghề nghiệp|nơi sinh(?! hoạt)|quê quán|(?<=[,:;(] ?)(dân tộc|tôn giáo)(?! và| thiểu số| nội trú)|(nơi đăng ký|hộ khẩu) thường trú|(nơi|ngày) cấp (thẻ )?(cccd|căn cước)|ngày cấp, nơi cấp|(?<!xác nhận )tình trạng hôn nhân|tờ khai|phiếu khai)"
       },
       "recommendation": {
         "action_code": "DECLARE_ID_ONLY",
         "title": "Một số định danh thay cho nhiều ô kê khai",
-        "proposed_solution": "Chỉ yêu cầu kê khai số định danh cá nhân; bỏ các ô họ tên, ngày tháng năm sinh, giới tính, nghề nghiệp… trên biểu mẫu, cơ quan giải quyết tự khai thác từ CSDL quốc gia về dân cư.",
+        "proposed_solution": "Đơn giản hóa mẫu đơn, tờ khai: cắt bỏ các trường thông tin nhân thân (ngày sinh, giới tính, dân tộc, tôn giáo, quê quán, nơi thường trú, ngày và nơi cấp CCCD, tình trạng hôn nhân, nghề nghiệp…), chỉ yêu cầu Họ và tên và Số định danh cá nhân để khai thác từ CSDL quốc gia về dân cư.",
         "estimated_impact": {
           "document_reduction_count": 0
         }
